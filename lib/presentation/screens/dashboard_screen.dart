@@ -20,6 +20,7 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final safeToSpend = ref.watch(dailySafeToSpendProvider);
+    final burnRate = ref.watch(burnRateReportProvider);
     final operationalBalance = ref.watch(operationalBalanceProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
     final cashflow = ref.watch(cycleCashflowProvider);
@@ -78,6 +79,32 @@ class DashboardScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
           _buildHeroCard(context, safeToSpend, operationalBalance, hideBalance),
+          if (burnRate.hasAlerts) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.statusYellow.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.statusYellow),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_fire_department_outlined,
+                    color: AppTheme.statusYellow,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      burnRate.buildOfflineAdvice(),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           _buildQuickActionRow(context),
           const SizedBox(height: 16),

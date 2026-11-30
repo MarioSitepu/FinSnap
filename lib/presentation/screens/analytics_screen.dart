@@ -17,10 +17,13 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   int? _selectedCategoryId;
+  String? _aiInsightText;
+  bool _loadingInsight = false;
 
   @override
   Widget build(BuildContext context) {
     final summary = ref.watch(cycleCashflowProvider);
+    final burnRate = ref.watch(burnRateReportProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
     final categories = ref.watch(allCategoriesProvider).valueOrNull ?? const [];
     final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
@@ -51,6 +54,55 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         children: [
           _buildNetCashflowCard(context, summary.totalIncome, summary.totalExpense,
               summary.netCashflow, summary.totalAdminFees, hideBalance),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.insights_outlined, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Burn Rate & AI Insights',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: _loadingInsight
+                            ? null
+                            : () async {
+                                setState(() => _loadingInsight = true);
+                                try {
+                                  final text = await ref
+                                      .read(geminiInsightsServiceProvider)
+                                      .generateInsight(burnRate);
+                                  if (mounted) {
+                                    setState(() => _aiInsightText = text);
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _loadingInsight = false);
+                                  }
+                                }
+                              },
+                        child: Text(_loadingInsight ? 'Menganalisis...' : 'Tanya AI'),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    _aiInsightText ?? burnRate.buildOfflineAdvice(),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 18),
           Text(
             'Proporsi Pengeluaran per Kategori',

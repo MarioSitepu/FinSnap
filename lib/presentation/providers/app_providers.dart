@@ -1,9 +1,11 @@
+import 'package:finance_app/data/ai/gemini_insights_service.dart';
 import 'package:finance_app/data/ai/gemini_parser_service.dart';
 import 'package:finance_app/data/ai/ocr_receipt_service.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
+import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/domain/budget/payday_cycle.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -42,6 +44,16 @@ final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
   final storage = ref.watch(secureStorageProvider);
   final service = GeminiParserService(
+    apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
+    proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final geminiInsightsServiceProvider = Provider<GeminiInsightsService>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  final service = GeminiInsightsService(
     apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
     proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
   );
@@ -190,4 +202,17 @@ final dailySafeToSpendProvider = Provider<DailySafeToSpendResult>((ref) {
 final cycleCashflowProvider = Provider<CycleCashflowSummary>((ref) {
   final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
   return BudgetCalculator.computeCashflow(transactions);
+});
+
+final burnRateReportProvider = Provider<BurnRateReport>((ref) {
+  final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+  final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
+  final cycle = ref.watch(currentCycleProvider);
+  final today = ref.watch(todayDateProvider);
+  return BurnRateAnalyzer.analyze(
+    categories: categories,
+    cycleTransactions: transactions,
+    cycle: cycle,
+    today: today,
+  );
 });
