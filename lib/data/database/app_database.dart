@@ -25,6 +25,6 @@ class AppDatabase extends _$AppDatabase {
   );
 
   static QueryExecutor _openConnection() {
-    return driftDatabase(name: 'sakuai_db');
+    return driftDatabase(name: 'finsnap_db');
   }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/sakuai_widget_4x2"
+    android:initialLayout="@layout/finsnap_widget_4x2"
     android:minWidth="140dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"

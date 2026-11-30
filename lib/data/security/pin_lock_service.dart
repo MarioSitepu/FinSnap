@@ -25,8 +25,8 @@ class PinLockService {
     );
   }
 
-  static const String _kPinHashKey = 'sakuai_pin_hash_v1';
-  static const String _kPinSaltKey = 'sakuai_pin_salt_v1';
+  static const String _kPinHashKey = 'finsnap_pin_hash_v1';
+  static const String _kPinSaltKey = 'finsnap_pin_salt_v1';
   static final RegExp _sixDigitPattern = RegExp(r'^\d{6}$');
 
   final SecureRead read;
@@ -79,7 +79,7 @@ class PinLockService {
 
   static String _computeHash(String pin, String salt) {
     final hmac = Hmac(sha256, utf8.encode(salt));
-    return hmac.convert(utf8.encode('sakuai_pin_v1:$pin')).toString();
+    return hmac.convert(utf8.encode('finsnap_pin_v1:$pin')).toString();
   }
 
   static bool _constantTimeEquals(String a, String b) {

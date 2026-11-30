@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val METHOD_CHANNEL = "sakuai/intents"
-        private const val EVENT_CHANNEL = "sakuai/intent_events"
-        private const val MIDNIGHT_WORK_NAME = "sakuai_midnight_widget_refresh"
+        private const val METHOD_CHANNEL = "finsnap/intents"
+        private const val EVENT_CHANNEL = "finsnap/intent_events"
+        private const val MIDNIGHT_WORK_NAME = "finsnap_midnight_widget_refresh"
     }
 
     private var initialPayload: Map<String, String>? = null

@@ -18,7 +18,7 @@ PinLockService _memoryPinService() {
 }
 
 void main() {
-  testWidgets('SakuAiApp boots, seeds defaults, and displays SakuAI dashboard', (
+  testWidgets('FinSnapApp boots, seeds defaults, and displays FinSnap dashboard', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -30,12 +30,12 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           pinLockServiceProvider.overrideWithValue(_memoryPinService()),
         ],
-        child: const SakuAiApp(),
+        child: const FinSnapApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('SakuAI'), findsOneWidget);
+    expect(find.text('FinSnap'), findsOneWidget);
     expect(find.text('Jatah Aman Hari Ini'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -57,12 +57,12 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           pinLockServiceProvider.overrideWithValue(pinService),
         ],
-        child: const SakuAiApp(),
+        child: const FinSnapApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('SakuAI Terkunci'), findsOneWidget);
+    expect(find.text('FinSnap Terkunci'), findsOneWidget);
 
     for (final digit in ['1', '2', '3', '4', '5', '6']) {
       await tester.tap(find.widgetWithText(OutlinedButton, digit));

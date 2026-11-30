@@ -70,7 +70,7 @@ class ExportBackupService {
     final csv = await buildTransactionsCsv(start, end);
     final dir = await getApplicationDocumentsDirectory();
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final filePath = p.join(dir.path, 'sakuai_export_$stamp.csv');
+    final filePath = p.join(dir.path, 'finsnap_export_$stamp.csv');
     final file = File(filePath);
     await file.writeAsString(csv);
     return filePath;
@@ -80,7 +80,7 @@ class ExportBackupService {
   Future<String> createLocalSqliteBackup() async {
     final dir = await getApplicationDocumentsDirectory();
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final backupPath = p.join(dir.path, 'sakuai_backup_$stamp.sqlite');
+    final backupPath = p.join(dir.path, 'finsnap_backup_$stamp.sqlite');
     final escapedPath = backupPath.replaceAll("'", "''");
     await _db.customStatement("VACUUM INTO '$escapedPath'");
     return backupPath;
@@ -186,7 +186,7 @@ class ExportBackupService {
     );
 
     return jsonEncode(<String, Object?>{
-      'format': 'sakuai-aes256gcm-v1',
+      'format': 'finsnap-aes256gcm-v1',
       'salt': base64Encode(salt),
       'nonce': base64Encode(secretBox.nonce),
       'mac': base64Encode(secretBox.mac.bytes),
@@ -201,7 +201,7 @@ class ExportBackupService {
   ) async {
     final envelope = jsonDecode(encryptedBundle);
     if (envelope is! Map<String, Object?> ||
-        envelope['format'] != 'sakuai-aes256gcm-v1') {
+        envelope['format'] != 'finsnap-aes256gcm-v1') {
       throw const FormatException('Format file backup tidak valid.');
     }
 
@@ -328,7 +328,7 @@ class ExportBackupService {
     final encrypted = await exportEncryptedJson(passphrase);
     final dir = await getApplicationDocumentsDirectory();
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final filePath = p.join(dir.path, 'sakuai_backup_$stamp.sakuai.enc');
+    final filePath = p.join(dir.path, 'finsnap_backup_$stamp.finsnap.enc');
     await File(filePath).writeAsString(encrypted);
     return filePath;
   }

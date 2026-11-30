@@ -50,7 +50,7 @@ class DashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'SakuAI',
+              'FinSnap',
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
             ),
             Text(

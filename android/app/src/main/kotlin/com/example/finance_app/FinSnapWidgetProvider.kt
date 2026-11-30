@@ -11,7 +11,7 @@ import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 
-class SakuAiWidgetProvider : HomeWidgetProvider() {
+class FinSnapWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -45,9 +45,9 @@ class SakuAiWidgetProvider : HomeWidgetProvider() {
         val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
         val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
         val layoutRes = if (minWidth < 220) {
-            R.layout.sakuai_widget_2x2
+            R.layout.finsnap_widget_2x2
         } else {
-            R.layout.sakuai_widget_4x2
+            R.layout.finsnap_widget_4x2
         }
 
         val views = RemoteViews(context.packageName, layoutRes).apply {
@@ -56,15 +56,15 @@ class SakuAiWidgetProvider : HomeWidgetProvider() {
 
             setOnClickPendingIntent(
                 R.id.btn_quick_manual,
-                buildDeepLinkPendingIntent(context, "sakuai://quick-add?mode=manual", 101),
+                buildDeepLinkPendingIntent(context, "finsnap://quick-add?mode=manual", 101),
             )
             setOnClickPendingIntent(
                 R.id.btn_quick_ai,
-                buildDeepLinkPendingIntent(context, "sakuai://quick-add?mode=ai", 102),
+                buildDeepLinkPendingIntent(context, "finsnap://quick-add?mode=ai", 102),
             )
             setOnClickPendingIntent(
                 R.id.btn_quick_ocr,
-                buildDeepLinkPendingIntent(context, "sakuai://quick-add?mode=ocr", 103),
+                buildDeepLinkPendingIntent(context, "finsnap://quick-add?mode=ocr", 103),
             )
         }
         appWidgetManager.updateAppWidget(appWidgetId, views)

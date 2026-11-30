@@ -77,7 +77,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
               const Icon(Icons.lock_outline, size: 48, color: AppTheme.primaryEmerald),
               const SizedBox(height: 12),
               Text(
-                'SakuAI Terkunci',
+                'FinSnap Terkunci',
                 style: Theme.of(context)
                     .textTheme
                     .headlineSmall

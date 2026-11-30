@@ -5,8 +5,8 @@ import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-final class SakuAiIntentAction {
-  const SakuAiIntentAction({
+final class FinSnapIntentAction {
+  const FinSnapIntentAction({
     required this.mode,
     this.sharedImagePath,
   });
@@ -15,16 +15,16 @@ final class SakuAiIntentAction {
   final String? sharedImagePath;
 }
 
-/// Bridges Android `sakuai://quick-add` deep links (`F-102`) and `ACTION_SEND`
+/// Bridges Android `finsnap://quick-add` deep links (`F-102`) and `ACTION_SEND`
 /// `image/*` share intents (`F-103`) into Flutter [QuickEntrySheet].
 class IntentRouter {
   IntentRouter();
 
-  static const MethodChannel _methodChannel = MethodChannel('sakuai/intents');
-  static const EventChannel _eventChannel = EventChannel('sakuai/intent_events');
+  static const MethodChannel _methodChannel = MethodChannel('finsnap/intents');
+  static const EventChannel _eventChannel = EventChannel('finsnap/intent_events');
 
-  static SakuAiIntentAction? parseUri(Uri uri) {
-    if (uri.scheme.toLowerCase() != 'sakuai' ||
+  static FinSnapIntentAction? parseUri(Uri uri) {
+    if (uri.scheme.toLowerCase() != 'finsnap' ||
         uri.host.toLowerCase() != 'quick-add') {
       return null;
     }
@@ -35,16 +35,16 @@ class IntentRouter {
       'ocr' => QuickEntryMode.ocr,
       _ => QuickEntryMode.manual,
     };
-    return SakuAiIntentAction(mode: mode);
+    return FinSnapIntentAction(mode: mode);
   }
 
-  static SakuAiIntentAction? parseNativePayload(Object? raw) {
+  static FinSnapIntentAction? parseNativePayload(Object? raw) {
     if (raw is! Map<Object?, Object?>) return null;
     final kind = raw['kind'] as String?;
     if (kind == 'share_image') {
       final path = raw['path'] as String?;
       if (path != null && path.isNotEmpty) {
-        return SakuAiIntentAction(
+        return FinSnapIntentAction(
           mode: QuickEntryMode.ocr,
           sharedImagePath: path,
         );
@@ -61,7 +61,7 @@ class IntentRouter {
     return null;
   }
 
-  Future<SakuAiIntentAction?> consumeInitialIntent() async {
+  Future<FinSnapIntentAction?> consumeInitialIntent() async {
     if (kIsWeb || !Platform.isAndroid) return null;
     try {
       final raw = await _methodChannel.invokeMethod<Object?>('getInitialIntent');
@@ -73,15 +73,15 @@ class IntentRouter {
     }
   }
 
-  Stream<SakuAiIntentAction> get intentStream {
+  Stream<FinSnapIntentAction> get intentStream {
     if (kIsWeb || !Platform.isAndroid) {
-      return const Stream<SakuAiIntentAction>.empty();
+      return const Stream<FinSnapIntentAction>.empty();
     }
     return _eventChannel
         .receiveBroadcastStream()
         .handleError((Object _) {})
         .map(parseNativePayload)
         .where((action) => action != null)
-        .cast<SakuAiIntentAction>();
+        .cast<FinSnapIntentAction>();
   }
 }

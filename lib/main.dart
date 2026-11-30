@@ -23,23 +23,23 @@ void main() {
               ),
         ),
       ],
-      child: const SakuAiApp(),
+      child: const FinSnapApp(),
     ),
   );
 }
 
-class SakuAiApp extends ConsumerStatefulWidget {
-  const SakuAiApp({super.key});
+class FinSnapApp extends ConsumerStatefulWidget {
+  const FinSnapApp({super.key});
 
   @override
-  ConsumerState<SakuAiApp> createState() => _SakuAiAppState();
+  ConsumerState<FinSnapApp> createState() => _FinSnapAppState();
 }
 
-class _SakuAiAppState extends ConsumerState<SakuAiApp>
+class _FinSnapAppState extends ConsumerState<FinSnapApp>
     with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final IntentRouter _intentRouter = IntentRouter();
-  StreamSubscription<SakuAiIntentAction>? _intentSub;
+  StreamSubscription<FinSnapIntentAction>? _intentSub;
   bool _initialized = false;
   bool _isQuickEntryOpen = false;
 
@@ -86,7 +86,7 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp>
     }
   }
 
-  Future<void> _handleIntentAction(SakuAiIntentAction action) async {
+  Future<void> _handleIntentAction(FinSnapIntentAction action) async {
     final ctx = _navigatorKey.currentContext;
     if (ctx == null || _isQuickEntryOpen) return;
     _isQuickEntryOpen = true;
@@ -112,7 +112,7 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp>
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'SakuAI',
+      title: 'FinSnap',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

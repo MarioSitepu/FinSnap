@@ -166,7 +166,7 @@ class GeminiParserService {
     required DateTime referenceTime,
   }) {
     final systemPrompt = '''
-Kamu adalah mesin ekstraksi transaksi keuangan Indonesia untuk aplikasi SakuAI.
+Kamu adalah mesin ekstraksi transaksi keuangan Indonesia untuk aplikasi FinSnap.
 Waktu lokal perangkat saat ini: ${referenceTime.toIso8601String()}.
 Daftar dompet aktif pengguna: ${accountNames.join(', ')}.
 Daftar kategori pengguna: ${categoryNames.join(', ')}.

@@ -4,26 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('IntentRouter.parseUri', () {
-    test('parses sakuai://quick-add?mode=manual|ai|ocr deep links', () {
-      final manual = IntentRouter.parseUri(Uri.parse('sakuai://quick-add?mode=manual'));
+    test('parses finsnap://quick-add?mode=manual|ai|ocr deep links', () {
+      final manual = IntentRouter.parseUri(Uri.parse('finsnap://quick-add?mode=manual'));
       expect(manual?.mode, equals(QuickEntryMode.manual));
       expect(manual?.sharedImagePath, isNull);
 
-      final ai = IntentRouter.parseUri(Uri.parse('sakuai://quick-add?mode=ai'));
+      final ai = IntentRouter.parseUri(Uri.parse('finsnap://quick-add?mode=ai'));
       expect(ai?.mode, equals(QuickEntryMode.ai));
 
-      final ocr = IntentRouter.parseUri(Uri.parse('sakuai://quick-add?mode=ocr'));
+      final ocr = IntentRouter.parseUri(Uri.parse('finsnap://quick-add?mode=ocr'));
       expect(ocr?.mode, equals(QuickEntryMode.ocr));
     });
 
-    test('defaults unknown mode on sakuai://quick-add to manual', () {
-      final fallback = IntentRouter.parseUri(Uri.parse('sakuai://quick-add'));
+    test('defaults unknown mode on finsnap://quick-add to manual', () {
+      final fallback = IntentRouter.parseUri(Uri.parse('finsnap://quick-add'));
       expect(fallback?.mode, equals(QuickEntryMode.manual));
     });
 
     test('ignores unrelated schemes or hosts', () {
       expect(IntentRouter.parseUri(Uri.parse('https://example.com')), isNull);
-      expect(IntentRouter.parseUri(Uri.parse('sakuai://other')), isNull);
+      expect(IntentRouter.parseUri(Uri.parse('finsnap://other')), isNull);
     });
   });
 
@@ -40,7 +40,7 @@ void main() {
     test('parses native deep_link payload', () {
       final action = IntentRouter.parseNativePayload({
         'kind': 'deep_link',
-        'uri': 'sakuai://quick-add?mode=ai',
+        'uri': 'finsnap://quick-add?mode=ai',
       });
       expect(action?.mode, equals(QuickEntryMode.ai));
     });

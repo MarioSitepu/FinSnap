@@ -12,10 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kPrefPaydayStartDay = 'sakuai_payday_start_day';
-const String kPrefHideBalance = 'sakuai_hide_balance';
-const String kSecureGeminiApiKey = 'sakuai_gemini_api_key';
-const String kSecureGeminiProxyUrl = 'sakuai_gemini_proxy_url';
+const String kPrefPaydayStartDay = 'finsnap_payday_start_day';
+const String kPrefHideBalance = 'finsnap_hide_balance';
+const String kSecureGeminiApiKey = 'finsnap_gemini_api_key';
+const String kSecureGeminiProxyUrl = 'finsnap_gemini_proxy_url';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();

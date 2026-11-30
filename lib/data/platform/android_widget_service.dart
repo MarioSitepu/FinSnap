@@ -11,15 +11,15 @@ import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String kAndroidWidgetProviderName = 'SakuAiWidgetProvider';
+const String kAndroidWidgetProviderName = 'FinSnapWidgetProvider';
 
 /// Synchronizes Daily Safe-to-Spend & Operational Balance to the native
 /// Android Home Screen Widget (`F-101`) and schedules the native AndroidX
-/// WorkManager ~00:05 daily refresh via `sakuai/intents` MethodChannel.
+/// WorkManager ~00:05 daily refresh via `finsnap/intents` MethodChannel.
 final class AndroidWidgetService {
   AndroidWidgetService._();
 
-  static const MethodChannel _platformChannel = MethodChannel('sakuai/intents');
+  static const MethodChannel _platformChannel = MethodChannel('finsnap/intents');
 
   static Future<void> syncWidget({
     required int dailySafeToSpend,

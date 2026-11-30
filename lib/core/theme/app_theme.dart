@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Visual design system for SakuAI — clean emerald/slate ledger aesthetic.
+/// Visual design system for FinSnap — clean emerald/slate ledger aesthetic.
 final class AppTheme {
   AppTheme._();
 
