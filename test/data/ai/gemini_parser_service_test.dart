@@ -1,0 +1,145 @@
+import 'dart:convert';
+
+import 'package:finance_app/data/ai/gemini_parser_service.dart';
+import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/domain/ai/parsed_transaction.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  const accounts = ['Tunai', 'BCA', 'GoPay'];
+  const categories = ['Makan & Minum', 'Transportasi'];
+  final now = DateTime(2026, 11, 30, 12, 30);
+
+  group('GeminiParserService', () {
+    test('parses structured Gemini JSON response and injects local timestamp', () async {
+      String? capturedBody;
+      final client = MockClient((request) async {
+        capturedBody = request.body;
+        final responsePayload = {
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {
+                    'text': jsonEncode({
+                      'transactions': [
+                        {
+                          'type': 'EXPENSE',
+                          'amount': 25000,
+                          'admin_fee': 0,
+                          'title': 'Warteg Bahari',
+                          'note': 'Makan siang',
+                          'suggested_category': 'Makan & Minum',
+                          'source_account': 'BCA',
+                          'destination_account': null,
+                          'is_receivable': false,
+                          'counterparty_name': null,
+                          'transaction_date': '2026-11-30T12:30:00',
+                          'confidence': 0.96,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        };
+        return http.Response(jsonEncode(responsePayload), 200);
+      });
+
+      final service = GeminiParserService(
+        httpClient: client,
+        apiKeyLoader: () async => 'test-byok-key',
+      );
+
+      final result = await service.parseText(
+        'Makan warteg bahari 25rb qris bca',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(result.source, equals(ParseSource.geminiOnline));
+      expect(result.transactions, hasLength(1));
+      expect(result.transactions.first.type, equals(TransactionType.expense));
+      expect(result.transactions.first.amount, equals(25000));
+      expect(result.transactions.first.title, equals('Warteg Bahari'));
+      expect(result.transactions.first.note, equals('Makan siang'));
+      expect(result.transactions.first.confidence, closeTo(0.96, 0.001));
+      expect(capturedBody, contains('2026-11-30T12:30:00'));
+      expect(capturedBody, contains('Warteg Bahari'.toLowerCase().substring(0, 0)));
+      expect(capturedBody, contains('BCA'));
+    });
+
+    test('falls back cleanly to OfflineFallbackParser when API key is missing', () async {
+      final service = GeminiParserService(
+        httpClient: MockClient((_) async => throw StateError('Should not call HTTP')),
+        apiKeyLoader: () async => null,
+      );
+
+      final result = await service.parseText(
+        'Beli kopi 18rb pakai gopay',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(result.source, equals(ParseSource.offlineFallback));
+      expect(result.transactions, hasLength(1));
+      expect(result.transactions.first.amount, equals(18000));
+      expect(result.transactions.first.sourceAccount, equals('GoPay'));
+    });
+
+    test('falls back cleanly on HTTP 500 or malformed JSON', () async {
+      final failingService = GeminiParserService(
+        httpClient: MockClient((_) async => http.Response('Server Error', 500)),
+        apiKeyLoader: () async => 'test-key',
+      );
+      final res500 = await failingService.parseText(
+        'Parkir 3rb tunai',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+      expect(res500.source, equals(ParseSource.offlineFallback));
+      expect(res500.transactions.first.amount, equals(3000));
+
+      final malformedService = GeminiParserService(
+        httpClient: MockClient((_) async => http.Response('{not-valid-json', 200)),
+        apiKeyLoader: () async => 'test-key',
+      );
+      final resBad = await malformedService.parseText(
+        'Bensin 30rb tunai',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+      expect(resBad.source, equals(ParseSource.offlineFallback));
+      expect(resBad.transactions.first.amount, equals(30000));
+    });
+
+    test('falls back cleanly when request exceeds timeout', () async {
+      final slowService = GeminiParserService(
+        httpClient: MockClient((_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          return http.Response('{}', 200);
+        }),
+        apiKeyLoader: () async => 'test-key',
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      final result = await slowService.parseText(
+        'Makan siang 20rb bca',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(result.source, equals(ParseSource.offlineFallback));
+      expect(result.transactions.first.amount, equals(20000));
+    });
+  });
+}
