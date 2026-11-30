@@ -3,6 +3,7 @@ import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/data/services/export_backup_service.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/screens/recurring_rules_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,6 +74,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   final hook = ref.read(onLedgerMutatedProvider);
                   if (hook != null) await hook();
                 },
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.repeat_rounded),
+              title: const Text('Transaksi Berulang (Recurring)'),
+              subtitle: const Text('Kelola tagihan rutin harian, mingguan, dan bulanan'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecurringRulesScreen(),
+                ),
               ),
             ),
           ),

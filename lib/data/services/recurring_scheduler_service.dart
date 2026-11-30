@@ -13,6 +13,47 @@ class RecurringSchedulerService {
 
   static const int _maxCatchUpRunsPerRule = 36;
 
+  Stream<List<RecurringRule>> watchAllRules() {
+    return (_db.select(_db.recurringRules)
+          ..orderBy([(r) => OrderingTerm.asc(r.nextRunDate)]))
+        .watch();
+  }
+
+  Future<int> createRule({
+    required String templateTitle,
+    required TransactionType type,
+    required int amount,
+    int adminFee = 0,
+    required int accountId,
+    int? toAccountId,
+    int? categoryId,
+    required RecurringFrequency frequency,
+    required DateTime nextRunDate,
+  }) {
+    return _db.into(_db.recurringRules).insert(
+      RecurringRulesCompanion.insert(
+        templateTitle: templateTitle.trim(),
+        type: type,
+        amount: amount,
+        adminFee: Value(type == TransactionType.transfer ? adminFee : 0),
+        accountId: accountId,
+        toAccountId: Value(type == TransactionType.transfer ? toAccountId : null),
+        categoryId: Value(type == TransactionType.transfer ? null : categoryId),
+        frequency: frequency,
+        nextRunDate: nextRunDate,
+      ),
+    );
+  }
+
+  Future<void> toggleRule(int id, {required bool isActive}) async {
+    await (_db.update(_db.recurringRules)..where((r) => r.id.equals(id)))
+        .write(RecurringRulesCompanion(isActive: Value(isActive)));
+  }
+
+  Future<void> deleteRule(int id) async {
+    await (_db.delete(_db.recurringRules)..where((r) => r.id.equals(id))).go();
+  }
+
   Future<int> runCatchUp(DateTime now) async {
     final activeRules = await (_db.select(_db.recurringRules)
           ..where((r) => r.isActive.equals(true)))

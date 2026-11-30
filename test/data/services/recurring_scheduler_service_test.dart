@@ -75,5 +75,29 @@ void main() {
       final executed = await scheduler.runCatchUp(DateTime(2026, 11, 30));
       expect(executed, equals(0));
     });
+
+    test('supports creating, toggling, watching, and deleting recurring rules', () async {
+      final tunaiId = (await repo.getActiveAccounts()).first.id;
+      final ruleId = await scheduler.createRule(
+        templateTitle: 'Internet Kos',
+        type: TransactionType.expense,
+        amount: 150000,
+        accountId: tunaiId,
+        frequency: RecurringFrequency.monthly,
+        nextRunDate: DateTime(2026, 12, 1),
+      );
+
+      var rules = await scheduler.watchAllRules().first;
+      expect(rules, hasLength(1));
+      expect(rules.first.isActive, isTrue);
+
+      await scheduler.toggleRule(ruleId, isActive: false);
+      rules = await scheduler.watchAllRules().first;
+      expect(rules.first.isActive, isFalse);
+
+      await scheduler.deleteRule(ruleId);
+      rules = await scheduler.watchAllRules().first;
+      expect(rules, isEmpty);
+    });
   });
 }

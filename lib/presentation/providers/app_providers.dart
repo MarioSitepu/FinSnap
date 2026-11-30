@@ -2,6 +2,7 @@ import 'package:finance_app/data/ai/gemini_parser_service.dart';
 import 'package:finance_app/data/ai/ocr_receipt_service.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
+import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/payday_cycle.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,17 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
   return LedgerRepository(ref.watch(appDatabaseProvider));
+});
+
+final recurringSchedulerProvider = Provider<RecurringSchedulerService>((ref) {
+  return RecurringSchedulerService(
+    ref.watch(appDatabaseProvider),
+    ref.watch(ledgerRepositoryProvider),
+  );
+});
+
+final recurringRulesProvider = StreamProvider<List<RecurringRule>>((ref) {
+  return ref.watch(recurringSchedulerProvider).watchAllRules();
 });
 
 final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
