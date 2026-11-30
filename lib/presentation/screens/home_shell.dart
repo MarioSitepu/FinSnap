@@ -1,4 +1,6 @@
+import 'package:finance_app/presentation/screens/analytics_screen.dart';
 import 'package:finance_app/presentation/screens/dashboard_screen.dart';
+import 'package:finance_app/presentation/screens/settings_screen.dart';
 import 'package:finance_app/presentation/screens/wallets_screen.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:flutter/material.dart';
@@ -27,14 +29,8 @@ class _HomeShellState extends State<HomeShell> {
         onOpenBudgetSettings: () => setState(() => _selectedIndex = 3),
       ),
       const WalletsScreen(),
-      widget.analyticsTab ??
-          const Scaffold(
-            body: Center(child: Text('Analitik segera hadir')),
-          ),
-      widget.settingsTab ??
-          const Scaffold(
-            body: Center(child: Text('Pengaturan segera hadir')),
-          ),
+      widget.analyticsTab ?? const AnalyticsScreen(),
+      widget.settingsTab ?? const SettingsScreen(),
     ];
 
     return Scaffold(

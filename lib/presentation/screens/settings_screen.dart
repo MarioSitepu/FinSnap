@@ -1,0 +1,271 @@
+import 'package:finance_app/core/formatters/currency_formatter.dart';
+import 'package:finance_app/data/database/app_database.dart';
+import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/data/services/export_backup_service.dart';
+import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _apiKeyController = TextEditingController();
+  final _proxyUrlController = TextEditingController();
+  bool _loadedSecrets = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSecrets();
+  }
+
+  Future<void> _loadSecrets() async {
+    final storage = ref.read(secureStorageProvider);
+    final key = await storage.read(key: kSecureGeminiApiKey);
+    final proxy = await storage.read(key: kSecureGeminiProxyUrl);
+    if (!mounted) return;
+    setState(() {
+      _apiKeyController.text = key ?? '';
+      _proxyUrlController.text = proxy ?? '';
+      _loadedSecrets = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _apiKeyController.dispose();
+    _proxyUrlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final payday = ref.watch(paydayStartDayProvider);
+    final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+    final expenseCategories =
+        categories.where((c) => c.flowType == FlowType.expense).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Pengaturan & Anggaran', style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [
+          Card(
+            child: ListTile(
+              title: const Text('Tanggal Awal Siklus (Payday)'),
+              subtitle: Text('Setiap tanggal $payday per bulan (rentang aman 1–28)'),
+              trailing: DropdownButton<int>(
+                value: payday,
+                items: List.generate(
+                  28,
+                  (i) => DropdownMenuItem(value: i + 1, child: Text('Tgl ${i + 1}')),
+                ),
+                onChanged: (val) async {
+                  if (val == null) return;
+                  await ref.read(paydayStartDayProvider.notifier).setStartDay(val);
+                  final hook = ref.read(onLedgerMutatedProvider);
+                  if (hook != null) await hook();
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Batas Anggaran Kategori (Fixed vs Variable)',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          for (final cat in expenseCategories)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  '${cat.budgetNature == BudgetNature.variable ? 'VARIABLE (Harian)' : 'FIXED (Tagihan Tetap)'} • '
+                  '${cat.monthlyBudgetLimit != null ? CurrencyFormatter.formatIdr(cat.monthlyBudgetLimit!) : 'Tanpa batas'}',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _showEditCategoryBudgetDialog(context, cat),
+                ),
+              ),
+            ),
+          const SizedBox(height: 18),
+          Text(
+            'Hybrid AI (Gemini Flash — Aman via Secure Storage)',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _apiKeyController,
+                    obscureText: true,
+                    enabled: _loadedSecrets,
+                    decoration: const InputDecoration(
+                      labelText: 'Gemini API Key (BYOK Opsional)',
+                      helperText: 'Disimpan terenkripsi lokal. Kosongkan untuk mode Offline Fallback.',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _proxyUrlController,
+                    enabled: _loadedSecrets,
+                    decoration: const InputDecoration(
+                      labelText: 'Backend Proxy URL (Opsional Produksi)',
+                      hintText: 'https://your-edge-proxy.example/parse',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.tonal(
+                    onPressed: _saveAiConfig,
+                    child: const Text('Simpan Konfigurasi AI'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Ekspor & Backup Data Lokal',
+            style: Theme.of(context)
+                .textTheme
+                .titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.table_view_outlined),
+                  title: const Text('Ekspor Transaksi Siklus Ini (.csv)'),
+                  onTap: _exportCsv,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('Backup Database SQLite Lokal'),
+                  subtitle: const Text('Membuat snapshot atomik tanpa menyertakan foto struk.'),
+                  onTap: _backupSqlite,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditCategoryBudgetDialog(
+    BuildContext context,
+    Category category,
+  ) async {
+    final limitCtrl = TextEditingController(
+      text: category.monthlyBudgetLimit?.toString() ?? '',
+    );
+    var nature = category.budgetNature;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: Text('Atur Anggaran ${category.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<BudgetNature>(
+                segments: const [
+                  ButtonSegment(value: BudgetNature.variable, label: Text('Variable')),
+                  ButtonSegment(value: BudgetNature.fixed, label: Text('Fixed')),
+                ],
+                selected: {nature},
+                onSelectionChanged: (sel) => setModalState(() => nature = sel.first),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: limitCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Limit Bulanan (Rp)',
+                  hintText: 'Kosongkan jika tanpa batas',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () async {
+                final cleaned = limitCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+                final limit = cleaned.isEmpty ? null : int.tryParse(cleaned);
+                await ref.read(ledgerRepositoryProvider).updateCategoryBudget(
+                  categoryId: category.id,
+                  budgetNature: nature,
+                  monthlyBudgetLimit: limit,
+                );
+                final hook = ref.read(onLedgerMutatedProvider);
+                if (hook != null) await hook();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveAiConfig() async {
+    final storage = ref.read(secureStorageProvider);
+    await storage.write(
+      key: kSecureGeminiApiKey,
+      value: _apiKeyController.text.trim(),
+    );
+    await storage.write(
+      key: kSecureGeminiProxyUrl,
+      value: _proxyUrlController.text.trim(),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Konfigurasi AI tersimpan aman.')),
+    );
+  }
+
+  Future<void> _exportCsv() async {
+    final db = ref.read(appDatabaseProvider);
+    final cycle = ref.read(currentCycleProvider);
+    final path = await ExportBackupService(db)
+        .saveTransactionsCsvFile(cycle.start, cycle.end);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('CSV diekspor ke: $path')),
+    );
+  }
+
+  Future<void> _backupSqlite() async {
+    final db = ref.read(appDatabaseProvider);
+    final path = await ExportBackupService(db).createLocalSqliteBackup();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Backup SQLite tersimpan di: $path')),
+    );
+  }
+}

@@ -1,0 +1,74 @@
+import 'package:drift/drift.dart';
+import 'package:finance_app/data/database/app_database.dart';
+import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/data/repositories/ledger_repository.dart';
+
+/// Executes active recurring schedules (`F-305`), including catch-up runs when
+/// the device was offline or powered off past `next_run_date`.
+class RecurringSchedulerService {
+  RecurringSchedulerService(this._db, this._ledger);
+
+  final AppDatabase _db;
+  final LedgerRepository _ledger;
+
+  static const int _maxCatchUpRunsPerRule = 36;
+
+  Future<int> runCatchUp(DateTime now) async {
+    final activeRules = await (_db.select(_db.recurringRules)
+          ..where((r) => r.isActive.equals(true)))
+        .get();
+
+    var executedCount = 0;
+    for (final rule in activeRules) {
+      var cursor = rule.nextRunDate;
+      var runsForThisRule = 0;
+
+      while (!cursor.isAfter(now) && runsForThisRule < _maxCatchUpRunsPerRule) {
+        await _ledger.addTransaction(
+          TransactionsCompanion.insert(
+            type: rule.type,
+            amount: rule.amount,
+            adminFee: Value(rule.type == TransactionType.transfer ? rule.adminFee : 0),
+            accountId: rule.accountId,
+            toAccountId: Value(
+              rule.type == TransactionType.transfer ? rule.toAccountId : null,
+            ),
+            categoryId: Value(
+              rule.type == TransactionType.transfer ? null : rule.categoryId,
+            ),
+            title: Value(rule.templateTitle),
+            note: const Value('Transaksi Berulang Otomatis'),
+            transactionDate: cursor,
+          ),
+        );
+
+        cursor = advanceDate(cursor, rule.frequency);
+        runsForThisRule++;
+        executedCount++;
+      }
+
+      if (runsForThisRule > 0) {
+        await (_db.update(_db.recurringRules)..where((r) => r.id.equals(rule.id)))
+            .write(RecurringRulesCompanion(nextRunDate: Value(cursor)));
+      }
+    }
+
+    return executedCount;
+  }
+
+  static DateTime advanceDate(DateTime date, RecurringFrequency frequency) {
+    return switch (frequency) {
+      RecurringFrequency.daily => date.add(const Duration(days: 1)),
+      RecurringFrequency.weekly => date.add(const Duration(days: 7)),
+      RecurringFrequency.monthly => _addOneMonthClamped(date),
+    };
+  }
+
+  static DateTime _addOneMonthClamped(DateTime date) {
+    final nextYear = date.month == 12 ? date.year + 1 : date.year;
+    final nextMonth = date.month == 12 ? 1 : date.month + 1;
+    final lastDayOfNextMonth = DateTime(nextYear, nextMonth + 1, 0).day;
+    final day = date.day > lastDayOfNextMonth ? lastDayOfNextMonth : date.day;
+    return DateTime(nextYear, nextMonth, day, date.hour, date.minute, date.second);
+  }
+}

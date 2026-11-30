@@ -1,5 +1,6 @@
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/seed_data.dart';
+import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/screens/home_shell.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,8 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp> {
   Future<void> _bootstrap() async {
     final db = ref.read(appDatabaseProvider);
     await seedDefaultDataIfEmpty(db);
+    await RecurringSchedulerService(db, ref.read(ledgerRepositoryProvider))
+        .runCatchUp(DateTime.now());
     if (mounted) {
       setState(() => _initialized = true);
     }
