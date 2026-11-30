@@ -3,6 +3,7 @@ import 'package:finance_app/data/ai/gemini_parser_service.dart';
 import 'package:finance_app/data/ai/ocr_receipt_service.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
+import 'package:finance_app/data/security/pin_lock_service.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
@@ -39,6 +40,10 @@ final recurringRulesProvider = StreamProvider<List<RecurringRule>>((ref) {
 
 final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
   return const FlutterSecureStorage();
+});
+
+final pinLockServiceProvider = Provider<PinLockService>((ref) {
+  return PinLockService.fromSecureStorage(ref.watch(secureStorageProvider));
 });
 
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {

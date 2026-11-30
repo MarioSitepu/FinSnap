@@ -170,15 +170,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Kunci Aplikasi PIN 6 Digit'),
+                  subtitle: const Text('Lindungi akses lokal aplikasi dengan PIN terenkripsi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _showPinSetupDialog,
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.table_view_outlined),
                   title: const Text('Ekspor Transaksi Siklus Ini (.csv)'),
                   onTap: _exportCsv,
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(Icons.enhanced_encryption_outlined),
+                  title: const Text('Backup Terenkripsi AES-256'),
+                  subtitle: const Text('Dilindungi passphrase tanpa menyertakan foto struk.'),
+                  onTap: _exportEncryptedBackup,
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.backup_outlined),
                   title: const Text('Backup Database SQLite Lokal'),
-                  subtitle: const Text('Membuat snapshot atomik tanpa menyertakan foto struk.'),
+                  subtitle: const Text('Snapshot atomik lokal SQLite.'),
                   onTap: _backupSqlite,
                 ),
               ],
@@ -282,5 +297,120 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Backup SQLite tersimpan di: $path')),
     );
+  }
+
+  Future<void> _exportEncryptedBackup() async {
+    final passCtrl = TextEditingController();
+    try {
+      final passphrase = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Backup Terenkripsi AES-256'),
+          content: TextField(
+            controller: passCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Passphrase (minimal 6 karakter)',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(passCtrl.text),
+              child: const Text('Enkripsi & Simpan'),
+            ),
+          ],
+        ),
+      );
+      if (passphrase == null || passphrase.trim().length < 6) return;
+      final path = await ExportBackupService(ref.read(appDatabaseProvider))
+          .saveEncryptedBackupFile(passphrase);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Backup terenkripsi tersimpan di: $path')),
+      );
+    } finally {
+      passCtrl.dispose();
+    }
+  }
+
+  Future<void> _showPinSetupDialog() async {
+    final pinService = ref.read(pinLockServiceProvider);
+    final enabled = await pinService.isPinEnabled();
+    if (!mounted) return;
+
+    if (enabled) {
+      final disable = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Nonaktifkan Kunci PIN?'),
+          content: const Text('Kunci PIN 6 digit saat ini aktif.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Nonaktifkan'),
+            ),
+          ],
+        ),
+      );
+      if (disable == true) {
+        await pinService.disablePin();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kunci PIN dinonaktifkan.')),
+          );
+        }
+      }
+      return;
+    }
+
+    final pinCtrl = TextEditingController();
+    try {
+      final pin = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Aktifkan Kunci PIN 6 Digit'),
+          content: TextField(
+            controller: pinCtrl,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Masukkan 6 digit angka'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(pinCtrl.text.trim()),
+              child: const Text('Aktifkan'),
+            ),
+          ],
+        ),
+      );
+      if (pin == null || pin.length != 6) return;
+      await pinService.setPin(pin);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kunci PIN 6 digit berhasil diaktifkan.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PIN tidak valid: $e')),
+        );
+      }
+    } finally {
+      pinCtrl.dispose();
+    }
   }
 }

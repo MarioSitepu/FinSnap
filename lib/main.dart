@@ -7,6 +7,7 @@ import 'package:finance_app/data/platform/intent_router.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/screens/home_shell.dart';
+import 'package:finance_app/presentation/widgets/app_lock_gate.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +117,7 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp>
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       home: _initialized
-          ? const HomeShell()
+          ? const AppLockGate(child: HomeShell())
           : const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }

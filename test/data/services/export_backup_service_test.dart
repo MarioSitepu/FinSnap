@@ -55,5 +55,47 @@ void main() {
       expect(lines[1], contains('Makan & Minum'));
       expect(lines[1], contains('Tunai'));
     });
+
+    test('exports and restores AES-256-GCM passphrase-encrypted backup and rejects wrong passphrase', () async {
+      final bcaId = await repo.createAccount(
+        name: 'BCA',
+        type: AccountType.bank,
+        initialBalance: 500000,
+      );
+      final makanId = (await repo.getActiveCategories())
+          .firstWhere((c) => c.name == 'Makan & Minum')
+          .id;
+      await repo.addTransaction(
+        TransactionsCompanion.insert(
+          type: TransactionType.expense,
+          amount: 45000,
+          accountId: bcaId,
+          categoryId: Value(makanId),
+          title: const Value('Sate Ayam'),
+          transactionDate: DateTime(2026, 11, 25, 19, 0),
+        ),
+      );
+
+      final encryptedBundle = await exporter.exportEncryptedJson('rahasia123');
+      // Must NOT leak plaintext merchant/account names in ciphertext
+      expect(encryptedBundle, isNot(contains('Sate Ayam')));
+
+      // Wrong passphrase must throw
+      final freshDb = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(freshDb.close);
+      final freshExporter = ExportBackupService(freshDb);
+      await expectLater(
+        () => freshExporter.restoreEncryptedJson(encryptedBundle, 'salah-sandi'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Correct passphrase restores full ledger & exact balances
+      await freshExporter.restoreEncryptedJson(encryptedBundle, 'rahasia123');
+      final restoredRepo = LedgerRepository(freshDb);
+      final accounts = await restoredRepo.getActiveAccounts();
+      final restoredBca = accounts.firstWhere((a) => a.name == 'BCA');
+      expect(restoredBca.currentBalance, equals(455000));
+      expect(await restoredRepo.verifyBalanceIntegrity(), isEmpty);
+    });
   });
 }
