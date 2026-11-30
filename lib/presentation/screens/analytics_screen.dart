@@ -2,6 +2,7 @@ import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/domain/ai/financial_qa_engine.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   int? _selectedCategoryId;
   String? _aiInsightText;
   bool _loadingInsight = false;
+  final _qaController = TextEditingController();
+  String? _qaAnswer;
+
+  @override
+  void dispose() {
+    _qaController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -233,9 +242,64 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           ),
           const SizedBox(height: 8),
           _buildWeeklyBarChart(context, last7DaysTransactions),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tanya Keuanganmu (Q&A Offline)',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _qaController,
+                          decoration: const InputDecoration(
+                            hintText: 'Contoh: Total makan dan kopi 30 hari terakhir?',
+                          ),
+                          onSubmitted: (_) => _runQa(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        tooltip: 'Tanya',
+                        onPressed: _runQa,
+                        icon: const Icon(Icons.send_rounded),
+                      ),
+                    ],
+                  ),
+                  if (_qaAnswer != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      _qaAnswer!,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _runQa() async {
+    final q = _qaController.text.trim();
+    if (q.isEmpty) return;
+    final answer = await FinancialQaEngine(ref.read(appDatabaseProvider))
+        .answerQuestion(q);
+    if (mounted) {
+      setState(() => _qaAnswer = answer);
+    }
   }
 
   Widget _buildNetCashflowCard(
