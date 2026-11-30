@@ -101,9 +101,11 @@ class MiniCalculator {
 
   void evaluate() {
     if (_leftOperand == null || _operator == null) return;
-    final right = _awaitingRightOperand
-        ? _leftOperand!
-        : (int.tryParse(_currentInput) ?? 0);
+    if (_awaitingRightOperand) {
+      setValue(_leftOperand!);
+      return;
+    }
+    final right = int.tryParse(_currentInput) ?? 0;
     final result = _compute(_leftOperand!, _operator!, right);
     setValue(result);
   }

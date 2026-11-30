@@ -46,25 +46,25 @@ class GeminiParserService {
       );
     }
 
-    final proxyUrl = proxyUrlLoader != null ? await proxyUrlLoader!() : null;
-    final apiKey = await apiKeyLoader();
-    final hasProxy = proxyUrl != null && proxyUrl.trim().isNotEmpty;
-    final hasKey = apiKey != null && apiKey.trim().isNotEmpty;
-
-    if (!hasProxy && !hasKey) {
-      return ParseResult(
-        transactions: OfflineFallbackParser.parse(
-          trimmed,
-          accountNames: accountNames,
-          categoryNames: categoryNames,
-          now: referenceTime,
-        ),
-        source: ParseSource.offlineFallback,
-        fallbackReason: 'API Key / Proxy belum dikonfigurasi',
-      );
-    }
-
     try {
+      final proxyUrl = proxyUrlLoader != null ? await proxyUrlLoader!() : null;
+      final apiKey = await apiKeyLoader();
+      final hasProxy = proxyUrl != null && proxyUrl.trim().isNotEmpty;
+      final hasKey = apiKey != null && apiKey.trim().isNotEmpty;
+
+      if (!hasProxy && !hasKey) {
+        return ParseResult(
+          transactions: OfflineFallbackParser.parse(
+            trimmed,
+            accountNames: accountNames,
+            categoryNames: categoryNames,
+            now: referenceTime,
+          ),
+          source: ParseSource.offlineFallback,
+          fallbackReason: 'API Key / Proxy belum dikonfigurasi',
+        );
+      }
+
       final uri = hasProxy
           ? Uri.parse(proxyUrl.trim())
           : Uri.parse(
@@ -121,7 +121,7 @@ class GeminiParserService {
         referenceTime,
         'Timeout (> ${timeout.inSeconds}s)',
       );
-    } catch (e) {
+    } catch (_) {
       return _fallback(
         trimmed,
         accountNames,

@@ -39,6 +39,7 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp> {
   final IntentRouter _intentRouter = IntentRouter();
   StreamSubscription<SakuAiIntentAction>? _intentSub;
   bool _initialized = false;
+  bool _isQuickEntryOpen = false;
 
   @override
   void initState() {
@@ -67,14 +68,19 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp> {
     }
   }
 
-  void _handleIntentAction(SakuAiIntentAction action) {
+  Future<void> _handleIntentAction(SakuAiIntentAction action) async {
     final ctx = _navigatorKey.currentContext;
-    if (ctx == null) return;
-    showQuickEntrySheet(
-      ctx,
-      initialMode: action.mode,
-      initialSharedImagePath: action.sharedImagePath,
-    );
+    if (ctx == null || _isQuickEntryOpen) return;
+    _isQuickEntryOpen = true;
+    try {
+      await showQuickEntrySheet(
+        ctx,
+        initialMode: action.mode,
+        initialSharedImagePath: action.sharedImagePath,
+      );
+    } finally {
+      _isQuickEntryOpen = false;
+    }
   }
 
   @override

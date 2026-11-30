@@ -94,8 +94,16 @@ final activeAccountsProvider = StreamProvider<List<Account>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchActiveAccounts();
 });
 
+final allAccountsProvider = StreamProvider<List<Account>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchAllAccounts();
+});
+
 final activeCategoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchActiveCategories();
+});
+
+final allCategoriesProvider = StreamProvider<List<Category>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchAllCategories();
 });
 
 final currentCycleProvider = Provider<PaydayCycle>((ref) {
@@ -108,6 +116,15 @@ final cycleTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
   return ref
       .watch(ledgerRepositoryProvider)
       .watchTransactionsInRange(cycle.start, cycle.end);
+});
+
+final last7DaysTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month, now.day).subtract(
+    const Duration(days: 6),
+  );
+  final end = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+  return ref.watch(ledgerRepositoryProvider).watchTransactionsInRange(start, end);
 });
 
 final openReceivablesProvider = StreamProvider<List<Transaction>>((ref) {

@@ -25,11 +25,12 @@ class DashboardScreen extends ConsumerWidget {
     final cashflow = ref.watch(cycleCashflowProvider);
     final cycle = ref.watch(currentCycleProvider);
     final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
-    final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+    final allCategories = ref.watch(allCategoriesProvider).valueOrNull ?? categories;
+    final allAccounts = ref.watch(allAccountsProvider).valueOrNull ?? const [];
     final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
 
-    final accountMap = {for (final a in accounts) a.id: a};
-    final categoryMap = {for (final c in categories) c.id: c};
+    final accountMap = {for (final a in allAccounts) a.id: a};
+    final categoryMap = {for (final c in allCategories) c.id: c};
     final variableCategories = categories
         .where(
           (c) =>
@@ -65,7 +66,11 @@ class DashboardScreen extends ConsumerWidget {
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
             ),
-            onPressed: () => ref.read(hideBalanceProvider.notifier).toggle(),
+            onPressed: () async {
+              await ref.read(hideBalanceProvider.notifier).toggle();
+              final hook = ref.read(onLedgerMutatedProvider);
+              if (hook != null) await hook();
+            },
           ),
         ],
       ),
@@ -451,9 +456,17 @@ class DashboardScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(ledgerRepositoryProvider).deleteTransaction(tx.id);
-      final hook = ref.read(onLedgerMutatedProvider);
-      if (hook != null) await hook();
+      try {
+        await ref.read(ledgerRepositoryProvider).deleteTransaction(tx.id);
+        final hook = ref.read(onLedgerMutatedProvider);
+        if (hook != null) await hook();
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal menghapus transaksi: $e')),
+          );
+        }
+      }
     }
   }
 }

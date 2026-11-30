@@ -134,11 +134,11 @@ class WalletsScreen extends ConsumerWidget {
               style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w700),
             ),
             PopupMenuButton<String>(
-              onSelected: (action) {
+              onSelected: (action) async {
                 if (action == 'adjust') {
-                  _showAdjustBalanceDialog(context, ref, account);
+                  await _showAdjustBalanceDialog(context, ref, account);
                 } else if (action == 'archive') {
-                  ref.read(ledgerRepositoryProvider).archiveAccount(account.id);
+                  await _confirmArchiveAccount(context, ref, account);
                 }
               },
               itemBuilder: (_) => const [
@@ -306,6 +306,38 @@ class WalletsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _confirmArchiveAccount(
+    BuildContext context,
+    WidgetRef ref,
+    Account account,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Arsipkan ${account.name}?'),
+        content: Text(
+          'Dompet ini memiliki saldo ${CurrencyFormatter.formatIdr(account.currentBalance)}. '
+          'Riwayat transaksi lama tetap tersimpan, namun dompet tidak lagi muncul di input baru.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Arsipkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(ledgerRepositoryProvider).archiveAccount(account.id);
+      final hook = ref.read(onLedgerMutatedProvider);
+      if (hook != null) await hook();
+    }
+  }
+
   Future<void> _showSettleReceivableDialog(
     BuildContext context,
     WidgetRef ref,
@@ -315,6 +347,7 @@ class WalletsScreen extends ConsumerWidget {
   ) async {
     final amountCtrl = TextEditingController(text: remaining.toString());
     var destinationId = accounts.first.id;
+    var isSubmitting = false;
 
     await showDialog<void>(
       context: context,
@@ -327,9 +360,9 @@ class WalletsScreen extends ConsumerWidget {
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nominal Diterima (Rp)',
-                  helperText: 'Bisa cicil sebagian atau langsung lunas penuh.',
+                  helperText: 'Maksimal ${CurrencyFormatter.formatIdr(remaining)} (bisa cicil sebagian).',
                 ),
               ),
               const SizedBox(height: 10),
@@ -346,21 +379,37 @@ class WalletsScreen extends ConsumerWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            TextButton(
+              onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
             FilledButton(
-              onPressed: () async {
-                final amount =
-                    int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-                if (amount <= 0) return;
-                await ref.read(ledgerRepositoryProvider).settleReceivable(
-                  parentTransactionId: rec.id,
-                  amount: amount,
-                  destinationAccountId: destinationId,
-                );
-                final hook = ref.read(onLedgerMutatedProvider);
-                if (hook != null) await hook();
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      final amount =
+                          int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                          0;
+                      if (amount <= 0) return;
+                      setModalState(() => isSubmitting = true);
+                      try {
+                        await ref.read(ledgerRepositoryProvider).settleReceivable(
+                          parentTransactionId: rec.id,
+                          amount: amount,
+                          destinationAccountId: destinationId,
+                        );
+                        final hook = ref.read(onLedgerMutatedProvider);
+                        if (hook != null) await hook();
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      } catch (e) {
+                        setModalState(() => isSubmitting = false);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Gagal mencatat pelunasan: $e')),
+                          );
+                        }
+                      }
+                    },
               child: const Text('Catat Pelunasan'),
             ),
           ],

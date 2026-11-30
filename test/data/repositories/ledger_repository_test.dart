@@ -270,5 +270,96 @@ void main() {
       );
       expect(outsideWindow, isNull);
     });
+
+    test('deletes parent receivable with child settlements atomically without FK crash', () async {
+      final bcaId = await repo.createAccount(
+        name: 'BCA',
+        type: AccountType.bank,
+        initialBalance: 100000,
+      );
+      final gopayId = await repo.createAccount(
+        name: 'GoPay',
+        type: AccountType.ewallet,
+        initialBalance: 10000,
+      );
+
+      final recId = await repo.addTransaction(
+        TransactionsCompanion.insert(
+          type: TransactionType.expense,
+          amount: 50000,
+          accountId: bcaId,
+          isReceivable: const Value(true),
+          counterpartyName: const Value('Rina'),
+          transactionDate: DateTime(2026, 11, 25),
+        ),
+      );
+      await repo.settleReceivable(
+        parentTransactionId: recId,
+        amount: 20000,
+        destinationAccountId: gopayId,
+      );
+
+      await repo.deleteTransaction(recId);
+
+      final accounts = await repo.watchActiveAccounts().first;
+      expect(accounts.firstWhere((a) => a.id == bcaId).currentBalance, equals(100000));
+      expect(accounts.firstWhere((a) => a.id == gopayId).currentBalance, equals(10000));
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await repo.verifyBalanceIntegrity(), isEmpty);
+    });
+
+    test('recomputes isSettled on parent receivable edit and guards overpayment & invalid type change', () async {
+      final bcaId = await repo.createAccount(
+        name: 'BCA',
+        type: AccountType.bank,
+        initialBalance: 100000,
+      );
+      final recId = await repo.addTransaction(
+        TransactionsCompanion.insert(
+          type: TransactionType.expense,
+          amount: 50000,
+          accountId: bcaId,
+          isReceivable: const Value(true),
+          counterpartyName: const Value('Andi'),
+          transactionDate: DateTime(2026, 11, 25),
+        ),
+      );
+      await repo.settleReceivable(
+        parentTransactionId: recId,
+        amount: 30000,
+        destinationAccountId: bcaId,
+      );
+
+      // Overpayment > remaining (20.000) must be rejected
+      await expectLater(
+        () => repo.settleReceivable(
+          parentTransactionId: recId,
+          amount: 25000,
+          destinationAccountId: bcaId,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      // Converting settled/partially-settled receivable to non-receivable must be rejected
+      await expectLater(
+        () => repo.updateTransaction(
+          recId,
+          const TransactionsCompanion(isReceivable: Value(false)),
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // Lowering receivable amount from 50k to 30k must auto-mark it settled
+      await repo.updateTransaction(
+        recId,
+        const TransactionsCompanion(amount: Value(30000)),
+      );
+      final updated = await (db.select(db.transactions)
+            ..where((t) => t.id.equals(recId)))
+          .getSingle();
+      expect(updated.isSettled, isTrue);
+      expect(updated.settledAt, isNotNull);
+      expect(await repo.verifyBalanceIntegrity(), isEmpty);
+    });
   });
 }

@@ -22,8 +22,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final summary = ref.watch(cycleCashflowProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
-    final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+    final categories = ref.watch(allCategoriesProvider).valueOrNull ?? const [];
     final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
+    final last7DaysTransactions =
+        ref.watch(last7DaysTransactionsProvider).valueOrNull ?? transactions;
 
     final categoryMap = {for (final c in categories) c.id: c};
     final entries = summary.expenseByCategory.entries.toList()
@@ -82,7 +84,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                           sectionsSpace: 2,
                           pieTouchData: PieTouchData(
                             touchCallback: (event, response) {
-                              if (!event.isInterestedForInteractions) return;
+                              if (event is! FlTapUpEvent) return;
                               final idx = response?.touchedSection?.touchedSectionIndex;
                               if (idx != null && idx >= 0 && idx < entries.length) {
                                 final tappedId = entries[idx].key;
@@ -178,7 +180,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          _buildWeeklyBarChart(context, transactions),
+          _buildWeeklyBarChart(context, last7DaysTransactions),
         ],
       ),
     );
@@ -250,7 +252,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final totals = List<int>.filled(7, 0);
 
     for (final tx in transactions) {
-      if (tx.type == TransactionType.expense && !tx.isReceivable) {
+      final outflow = switch (tx.type) {
+        TransactionType.expense when !tx.isReceivable => tx.amount,
+        TransactionType.transfer when tx.adminFee > 0 => tx.adminFee,
+        _ => 0,
+      };
+      if (outflow > 0) {
         final d = DateTime(
           tx.transactionDate.year,
           tx.transactionDate.month,
@@ -258,7 +265,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         );
         final idx = days.indexOf(d);
         if (idx >= 0) {
-          totals[idx] += tx.amount;
+          totals[idx] += outflow;
         }
       }
     }

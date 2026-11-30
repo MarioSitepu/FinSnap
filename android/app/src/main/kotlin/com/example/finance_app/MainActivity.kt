@@ -4,17 +4,23 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL = "sakuai/intents"
         private const val EVENT_CHANNEL = "sakuai/intent_events"
+        private const val MIDNIGHT_WORK_NAME = "sakuai_midnight_widget_refresh"
     }
 
     private var initialPayload: Map<String, String>? = null
@@ -47,6 +53,10 @@ class MainActivity : FlutterActivity() {
                         initialPayload = null
                         result.success(payload)
                     }
+                    "scheduleMidnightWidgetRefresh" -> {
+                        scheduleMidnightWidgetRefresh()
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -61,6 +71,29 @@ class MainActivity : FlutterActivity() {
                     eventSink = null
                 }
             })
+    }
+
+    private fun scheduleMidnightWidgetRefresh() {
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 5)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val initialDelayMs = (target.timeInMillis - now.timeInMillis).coerceAtLeast(60_000L)
+
+        val workRequest = PeriodicWorkRequestBuilder<MidnightWidgetRefreshWorker>(
+            24,
+            TimeUnit.HOURS,
+        ).setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS).build()
+
+        WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+            MIDNIGHT_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest,
+        )
     }
 
     private fun extractIntentPayload(intent: Intent?): Map<String, String>? {
@@ -93,10 +126,11 @@ class MainActivity : FlutterActivity() {
 
     private fun copyUriToCache(uri: Uri): String? {
         return try {
+            val input = contentResolver.openInputStream(uri) ?: return null
             val outFile = File(cacheDir, "shared_receipt_${System.currentTimeMillis()}.jpg")
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    input.copyTo(output)
+            input.use { src ->
+                FileOutputStream(outFile).use { dst ->
+                    src.copyTo(dst)
                 }
             }
             outFile.absolutePath

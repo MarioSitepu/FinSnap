@@ -78,5 +78,14 @@ void main() {
       expect(calc.currentValue, equals(0));
       expect(calc.expression, equals('0'));
     });
+
+    test('drops dangling operator instead of self-operating on evaluate', () {
+      final calc = MiniCalculator(initialValue: 15000);
+      calc.inputOperator('+');
+      expect(calc.currentValue, equals(15000));
+      calc.evaluate();
+      expect(calc.currentValue, equals(15000));
+      expect(calc.hasPendingOperator, isFalse);
+    });
   });
 }

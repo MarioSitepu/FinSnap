@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
-import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/payday_cycle.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
@@ -11,32 +10,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
 
-const String kMidnightRefreshTaskName = 'sakuai_midnight_widget_refresh';
 const String kAndroidWidgetProviderName = 'SakuAiWidgetProvider';
 
-@pragma('vm:entry-point')
-void sakuAiWorkmanagerDispatcher() {
-  Workmanager().executeTask((taskName, inputData) async {
-    if (taskName == kMidnightRefreshTaskName) {
-      final db = AppDatabase();
-      try {
-        final repo = LedgerRepository(db);
-        await RecurringSchedulerService(db, repo).runCatchUp(DateTime.now());
-        await AndroidWidgetService.syncFromDatabase(db);
-      } finally {
-        await db.close();
-      }
-    }
-    return true;
-  });
-}
-
 /// Synchronizes Daily Safe-to-Spend & Operational Balance to the native
-/// Android Home Screen Widget (`F-101`) and schedules the ~00:05 daily refresh.
+/// Android Home Screen Widget (`F-101`) and schedules the native AndroidX
+/// WorkManager ~00:05 daily refresh via `sakuai/intents` MethodChannel.
 final class AndroidWidgetService {
   AndroidWidgetService._();
+
+  static const MethodChannel _platformChannel = MethodChannel('sakuai/intents');
 
   static Future<void> syncWidget({
     required int dailySafeToSpend,
@@ -95,22 +78,11 @@ final class AndroidWidgetService {
     );
   }
 
-  /// Registers periodic daily background refresh targeting ~00:05 local time.
+  /// Registers native AndroidX WorkManager daily refresh (~00:05 local time).
   static Future<void> initializeMidnightWorker() async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
-      await Workmanager().initialize(sakuAiWorkmanagerDispatcher);
-      final now = DateTime.now();
-      final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 5);
-      final initialDelay = nextMidnight.difference(now);
-
-      await Workmanager().registerPeriodicTask(
-        kMidnightRefreshTaskName,
-        kMidnightRefreshTaskName,
-        frequency: const Duration(hours: 24),
-        initialDelay: initialDelay,
-        existingWorkPolicy: ExistingWorkPolicy.keep,
-      );
+      await _platformChannel.invokeMethod<bool>('scheduleMidnightWidgetRefresh');
     } on MissingPluginException {
       // Safe no-op in tests.
     } on PlatformException {

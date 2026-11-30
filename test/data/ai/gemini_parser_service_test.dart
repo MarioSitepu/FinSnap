@@ -141,5 +141,22 @@ void main() {
       expect(result.source, equals(ParseSource.offlineFallback));
       expect(result.transactions.first.amount, equals(20000));
     });
+
+    test('falls back cleanly when secure storage apiKeyLoader throws', () async {
+      final service = GeminiParserService(
+        httpClient: MockClient((_) async => throw StateError('Should not call HTTP')),
+        apiKeyLoader: () async => throw Exception('Keystore error'),
+      );
+
+      final result = await service.parseText(
+        'Parkir 5rb tunai',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(result.source, equals(ParseSource.offlineFallback));
+      expect(result.transactions.first.amount, equals(5000));
+    });
   });
 }

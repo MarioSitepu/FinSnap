@@ -24,32 +24,35 @@ class RecurringSchedulerService {
       var runsForThisRule = 0;
 
       while (!cursor.isAfter(now) && runsForThisRule < _maxCatchUpRunsPerRule) {
-        await _ledger.addTransaction(
-          TransactionsCompanion.insert(
-            type: rule.type,
-            amount: rule.amount,
-            adminFee: Value(rule.type == TransactionType.transfer ? rule.adminFee : 0),
-            accountId: rule.accountId,
-            toAccountId: Value(
-              rule.type == TransactionType.transfer ? rule.toAccountId : null,
+        final nextCursor = advanceDate(cursor, rule.frequency);
+        await _db.transaction(() async {
+          await _ledger.addTransaction(
+            TransactionsCompanion.insert(
+              type: rule.type,
+              amount: rule.amount,
+              adminFee: Value(
+                rule.type == TransactionType.transfer ? rule.adminFee : 0,
+              ),
+              accountId: rule.accountId,
+              toAccountId: Value(
+                rule.type == TransactionType.transfer ? rule.toAccountId : null,
+              ),
+              categoryId: Value(
+                rule.type == TransactionType.transfer ? null : rule.categoryId,
+              ),
+              title: Value(rule.templateTitle),
+              note: const Value('Transaksi Berulang Otomatis'),
+              transactionDate: cursor,
             ),
-            categoryId: Value(
-              rule.type == TransactionType.transfer ? null : rule.categoryId,
-            ),
-            title: Value(rule.templateTitle),
-            note: const Value('Transaksi Berulang Otomatis'),
-            transactionDate: cursor,
-          ),
-        );
+          );
+          await (_db.update(_db.recurringRules)
+                ..where((r) => r.id.equals(rule.id)))
+              .write(RecurringRulesCompanion(nextRunDate: Value(nextCursor)));
+        });
 
-        cursor = advanceDate(cursor, rule.frequency);
+        cursor = nextCursor;
         runsForThisRule++;
         executedCount++;
-      }
-
-      if (runsForThisRule > 0) {
-        await (_db.update(_db.recurringRules)..where((r) => r.id.equals(rule.id)))
-            .write(RecurringRulesCompanion(nextRunDate: Value(cursor)));
       }
     }
 

@@ -16,6 +16,12 @@ class LedgerRepository {
         .watch();
   }
 
+  Stream<List<Account>> watchAllAccounts() {
+    return (_db.select(_db.accounts)
+          ..orderBy([(a) => OrderingTerm.asc(a.id)]))
+        .watch();
+  }
+
   Future<List<Account>> getActiveAccounts() {
     return (_db.select(_db.accounts)
           ..where((a) => a.isArchived.equals(false))
@@ -34,6 +40,15 @@ class LedgerRepository {
       (c) => OrderingTerm.asc(c.id),
     ]);
     return query.watch();
+  }
+
+  Stream<List<Category>> watchAllCategories() {
+    return (_db.select(_db.categories)
+          ..orderBy([
+            (c) => OrderingTerm.asc(c.sortOrder),
+            (c) => OrderingTerm.asc(c.id),
+          ]))
+        .watch();
   }
 
   Future<List<Category>> getActiveCategories({FlowType? flowType}) {
@@ -193,6 +208,21 @@ class LedgerRepository {
       final existing = await (_db.select(_db.transactions)
             ..where((t) => t.id.equals(id)))
           .getSingle();
+
+      if (existing.isReceivable) {
+        final settledSoFar = await getTotalSettledForReceivable(id);
+        final nextType = updated.type.present ? updated.type.value : existing.type;
+        final nextReceivable = updated.isReceivable.present
+            ? updated.isReceivable.value
+            : existing.isReceivable;
+        if (settledSoFar > 0 &&
+            (!nextReceivable || nextType != TransactionType.expense)) {
+          throw StateError(
+            'Tidak dapat mengubah status piutang yang sudah memiliki pelunasan.',
+          );
+        }
+      }
+
       await _applyTransactionDelta(existing, multiplier: -1);
       await (_db.update(_db.transactions)..where((t) => t.id.equals(id)))
           .write(updated);
@@ -201,6 +231,14 @@ class LedgerRepository {
           .getSingle();
       await _applyTransactionDelta(refreshed, multiplier: 1);
 
+      if (refreshed.isReceivable) {
+        await _refreshReceivableSettlementState(id);
+      }
+      if (existing.type == TransactionType.receivableSettlement &&
+          existing.parentTransactionId != null &&
+          existing.parentTransactionId != refreshed.parentTransactionId) {
+        await _refreshReceivableSettlementState(existing.parentTransactionId!);
+      }
       if (refreshed.type == TransactionType.receivableSettlement &&
           refreshed.parentTransactionId != null) {
         await _refreshReceivableSettlementState(refreshed.parentTransactionId!);
@@ -208,12 +246,23 @@ class LedgerRepository {
     });
   }
 
-  /// Atomically deletes a transaction and reverses its balance mutations.
+  /// Atomically deletes a transaction (and any child receivable settlements)
+  /// while reversing all affected balance mutations.
   Future<void> deleteTransaction(int id) {
     return _db.transaction(() async {
       final existing = await (_db.select(_db.transactions)
             ..where((t) => t.id.equals(id)))
           .getSingle();
+
+      final childSettlements = await (_db.select(_db.transactions)
+            ..where((t) => t.parentTransactionId.equals(id)))
+          .get();
+      for (final child in childSettlements) {
+        await _applyTransactionDelta(child, multiplier: -1);
+        await (_db.delete(_db.transactions)..where((t) => t.id.equals(child.id)))
+            .go();
+      }
+
       await _applyTransactionDelta(existing, multiplier: -1);
       await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
 
@@ -242,6 +291,19 @@ class LedgerRepository {
           .getSingle();
       if (!parent.isReceivable) {
         throw StateError('Transaction $parentTransactionId is not a receivable');
+      }
+      if (parent.isSettled) {
+        throw StateError('Piutang ini sudah lunas.');
+      }
+
+      final settledSoFar = await getTotalSettledForReceivable(parentTransactionId);
+      final remaining = parent.amount - settledSoFar;
+      if (amount > remaining) {
+        throw ArgumentError.value(
+          amount,
+          'amount',
+          'Melebihi sisa piutang ($remaining)',
+        );
       }
 
       final when = settledAt ?? DateTime.now();

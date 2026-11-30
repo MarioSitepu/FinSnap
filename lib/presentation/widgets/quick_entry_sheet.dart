@@ -122,22 +122,34 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
-    final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+    final activeAccounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+    final allAccounts = ref.watch(allAccountsProvider).valueOrNull ?? activeAccounts;
+    final activeCategories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+    final allCategories = ref.watch(allCategoriesProvider).valueOrNull ?? activeCategories;
+
+    final accounts = <Account>[
+      ...activeAccounts,
+      for (final a in allAccounts)
+        if (a.isArchived && (a.id == _accountId || a.id == _toAccountId)) a,
+    ];
 
     if (_accountId == null && accounts.isNotEmpty) {
       _accountId = accounts.first.id;
     }
     if (_type == TransactionType.transfer &&
-        _toAccountId == null &&
+        (_toAccountId == null || _toAccountId == _accountId) &&
         accounts.length > 1) {
       _toAccountId = accounts.firstWhere((a) => a.id != _accountId).id;
     }
 
-    final filteredCategories = categories.where((c) {
-      if (_type == TransactionType.income) return c.flowType == FlowType.income;
-      return c.flowType == FlowType.expense;
-    }).toList();
+    final filteredCategories = <Category>[
+      ...activeCategories.where((c) {
+        if (_type == TransactionType.income) return c.flowType == FlowType.income;
+        return c.flowType == FlowType.expense;
+      }),
+      for (final c in allCategories)
+        if (c.isArchived && c.id == _categoryId) c,
+    ];
 
     if (_type != TransactionType.transfer &&
         (_categoryId == null ||
@@ -222,8 +234,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ],
             switch (_mode) {
               QuickEntryMode.manual => _buildManualForm(accounts, filteredCategories),
-              QuickEntryMode.ai => _buildAiForm(accounts, categories),
-              QuickEntryMode.ocr => _buildOcrForm(accounts, categories),
+              QuickEntryMode.ai => _buildAiForm(activeAccounts, activeCategories),
+              QuickEntryMode.ocr => _buildOcrForm(activeAccounts, activeCategories),
             },
           ],
         ),
@@ -288,37 +300,74 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           children: [
             Expanded(
               child: DropdownButtonFormField<int>(
-                initialValue: _accountId,
+                initialValue:
+                    accounts.any((a) => a.id == _accountId) ? _accountId : null,
                 decoration: InputDecoration(
                   labelText: _type == TransactionType.income ? 'Ke Dompet' : 'Dompet Sumber',
                 ),
                 items: accounts
-                    .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                    .map(
+                      (a) => DropdownMenuItem(
+                        value: a.id,
+                        child: Text(a.isArchived ? '${a.name} (Arsip)' : a.name),
+                      ),
+                    )
                     .toList(),
-                onChanged: (v) => setState(() => _accountId = v),
+                onChanged: (v) {
+                  setState(() {
+                    _accountId = v;
+                    if (_type == TransactionType.transfer && _toAccountId == v) {
+                      final alt = accounts.where((a) => a.id != v).toList();
+                      _toAccountId = alt.isNotEmpty ? alt.first.id : null;
+                    }
+                  });
+                },
               ),
             ),
             if (_type == TransactionType.transfer) ...[
               const SizedBox(width: 10),
               Expanded(
-                child: DropdownButtonFormField<int>(
-                  initialValue: _toAccountId,
-                  decoration: const InputDecoration(labelText: 'Dompet Tujuan'),
-                  items: accounts
-                      .where((a) => a.id != _accountId)
-                      .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
-                      .toList(),
-                  onChanged: (v) => setState(() => _toAccountId = v),
+                child: Builder(
+                  builder: (_) {
+                    final destOptions =
+                        accounts.where((a) => a.id != _accountId).toList();
+                    final safeDest = destOptions.any((a) => a.id == _toAccountId)
+                        ? _toAccountId
+                        : null;
+                    return DropdownButtonFormField<int>(
+                      key: ValueKey<String>('dest_${_accountId}_$safeDest'),
+                      initialValue: safeDest,
+                      decoration: const InputDecoration(labelText: 'Dompet Tujuan'),
+                      items: destOptions
+                          .map(
+                            (a) => DropdownMenuItem(
+                              value: a.id,
+                              child: Text(
+                                a.isArchived ? '${a.name} (Arsip)' : a.name,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _toAccountId = v),
+                    );
+                  },
                 ),
               ),
             ] else ...[
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<int>(
-                  initialValue: _categoryId,
+                  initialValue: categories.any((c) => c.id == _categoryId)
+                      ? _categoryId
+                      : null,
                   decoration: const InputDecoration(labelText: 'Kategori'),
                   items: categories
-                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.id,
+                          child: Text(c.isArchived ? '${c.name} (Arsip)' : c.name),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _categoryId = v),
                 ),
@@ -593,10 +642,18 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Future<void> _pickAndScan(ImageSource source) async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: source);
-    if (picked == null) return;
-    await _processReceiptImage(picked.path);
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: source);
+      if (picked == null) return;
+      await _processReceiptImage(picked.path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mengambil gambar: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _processReceiptImage(String path) async {
@@ -619,6 +676,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         setState(() => _duplicateWarning = dup);
       }
       await _runHybridParse(ocr.rawText, accounts, categories);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memindai struk: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isParsing = false);
     }
@@ -713,6 +776,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       if (hook != null) await hook();
 
       if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan transaksi: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
