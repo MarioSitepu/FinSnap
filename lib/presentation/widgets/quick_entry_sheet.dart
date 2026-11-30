@@ -70,6 +70,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   final _aiInputController = TextEditingController();
 
   ParseResult? _aiResult;
+  List<ParsedTransaction> _editableAiItems = [];
   String? _ocrHash;
   String? _receiptPath;
   Transaction? _duplicateWarning;
@@ -198,7 +199,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   ),
                 ],
                 selected: {_mode},
-                onSelectionChanged: (sel) => setState(() => _mode = sel.first),
+                onSelectionChanged: (sel) => setState(() {
+                  _mode = sel.first;
+                  if (_mode != QuickEntryMode.ocr) {
+                    _receiptPath = null;
+                    _ocrHash = null;
+                    _duplicateWarning = null;
+                  }
+                }),
               )
             else
               Text(
@@ -580,7 +588,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     List<Account> accounts,
     List<Category> categories,
   ) {
-    if (result.transactions.isEmpty) {
+    if (_editableAiItems.isEmpty) {
       return const Text(
         'Belum ditemukan nominal transaksi. Coba ketik ulang dengan nominal jelas (mis. 25rb).',
       );
@@ -612,20 +620,39 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ],
         ),
         const SizedBox(height: 8),
-        for (final tx in result.transactions)
+        for (var i = 0; i < _editableAiItems.length; i++)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(
-                '${tx.type.name.toUpperCase()} • ${tx.sourceAccount ?? accounts.firstOrNull?.name ?? '-'}'
-                '${tx.destinationAccount != null ? ' → ${tx.destinationAccount}' : ''}'
-                '${tx.suggestedCategory != null ? ' • ${tx.suggestedCategory}' : ''}'
-                '${tx.adminFee > 0 ? ' • Admin ${CurrencyFormatter.formatIdr(tx.adminFee)}' : ''}',
+              title: Text(
+                _editableAiItems[i].title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              trailing: Text(
-                CurrencyFormatter.formatIdr(tx.amount),
-                style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w800),
+              subtitle: Text(
+                '${_editableAiItems[i].type.name.toUpperCase()} • '
+                '${_editableAiItems[i].sourceAccount ?? accounts.firstOrNull?.name ?? '-'}'
+                '${_editableAiItems[i].destinationAccount != null ? ' → ${_editableAiItems[i].destinationAccount}' : ''}'
+                '${_editableAiItems[i].suggestedCategory != null ? ' • ${_editableAiItems[i].suggestedCategory}' : ''}'
+                '${_editableAiItems[i].adminFee > 0 ? ' • Admin ${CurrencyFormatter.formatIdr(_editableAiItems[i].adminFee)}' : ''}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    CurrencyFormatter.formatIdr(_editableAiItems[i].amount),
+                    style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  IconButton(
+                    tooltip: 'Edit item',
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    onPressed: () => _editParsedItemDialog(i),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus item',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _editableAiItems.removeAt(i)),
+                  ),
+                ],
               ),
             ),
           ),
@@ -633,12 +660,77 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         FilledButton.icon(
           onPressed: _isSaving
               ? null
-              : () => _saveParsedTransactions(result.transactions, accounts, categories),
+              : () => _saveParsedTransactions(_editableAiItems, accounts, categories),
           icon: const Icon(Icons.check_circle_outline),
-          label: Text('Simpan ${result.transactions.length} Transaksi'),
+          label: Text('Simpan ${_editableAiItems.length} Transaksi'),
         ),
       ],
     );
+  }
+
+  Future<void> _editParsedItemDialog(int index) async {
+    final item = _editableAiItems[index];
+    final titleCtrl = TextEditingController(text: item.title);
+    final amountCtrl = TextEditingController(text: item.amount.toString());
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Ubah Pratinjau Transaksi'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Judul / Merchant'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Nominal (Rp)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final nextAmount =
+                    int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                    item.amount;
+                setState(() {
+                  _editableAiItems[index] = ParsedTransaction(
+                    type: item.type,
+                    amount: nextAmount > 0 ? nextAmount : item.amount,
+                    adminFee: item.adminFee,
+                    title: titleCtrl.text.trim().isEmpty
+                        ? item.title
+                        : titleCtrl.text.trim(),
+                    note: item.note,
+                    suggestedCategory: item.suggestedCategory,
+                    sourceAccount: item.sourceAccount,
+                    destinationAccount: item.destinationAccount,
+                    isReceivable: item.isReceivable,
+                    counterpartyName: item.counterpartyName,
+                    transactionDate: item.transactionDate,
+                    confidence: item.confidence,
+                  );
+                });
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Terapkan'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      titleCtrl.dispose();
+      amountCtrl.dispose();
+    }
   }
 
   Future<void> _pickAndScan(ImageSource source) async {
@@ -711,7 +803,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (mounted) setState(() => _duplicateWarning = dup);
       }
       if (mounted) {
-        setState(() => _aiResult = result);
+        setState(() {
+          _aiResult = result;
+          _editableAiItems = List<ParsedTransaction>.from(result.transactions);
+        });
       }
     } finally {
       if (mounted) setState(() => _isParsing = false);
@@ -797,10 +892,23 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     try {
       final repo = ref.read(ledgerRepositoryProvider);
       for (final item in items) {
-        final sourceAcc = _matchAccount(item.sourceAccount, accounts) ?? accounts.first;
+        final matchedDest = item.type == TransactionType.transfer
+            ? _matchAccount(item.destinationAccount, accounts)
+            : null;
+        final matchedSource = _matchAccount(item.sourceAccount, accounts);
+        final sourceAcc = matchedSource ??
+            (matchedDest != null
+                ? accounts.firstWhere(
+                    (a) => a.id != matchedDest.id,
+                    orElse: () => accounts.first,
+                  )
+                : accounts.first);
         final destAcc = item.type == TransactionType.transfer
-            ? (_matchAccount(item.destinationAccount, accounts) ??
-                accounts.firstWhere((a) => a.id != sourceAcc.id, orElse: () => sourceAcc))
+            ? (matchedDest ??
+                accounts.firstWhere(
+                  (a) => a.id != sourceAcc.id,
+                  orElse: () => sourceAcc,
+                ))
             : null;
         final cat = item.type == TransactionType.transfer
             ? null

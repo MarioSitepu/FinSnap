@@ -120,7 +120,7 @@ class DashboardScreen extends ConsumerWidget {
               ),
             )
           else
-            for (final tx in transactions.take(20))
+            for (final tx in transactions)
               _buildTransactionTile(
                 context,
                 ref,

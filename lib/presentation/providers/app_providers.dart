@@ -29,11 +29,17 @@ final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
 
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
   final storage = ref.watch(secureStorageProvider);
-  return GeminiParserService(
+  final service = GeminiParserService(
     apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
     proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
   );
+  ref.onDispose(service.dispose);
+  return service;
 });
+
+/// Calendar date anchor refreshed on app resume so midnight rollovers update
+/// active payday cycles and Daily Safe-to-Spend live.
+final todayDateProvider = StateProvider<DateTime>((ref) => DateTime.now());
 
 final ocrReceiptServiceProvider = Provider<OcrReceiptService>((ref) {
   final service = OcrReceiptService();
@@ -108,7 +114,8 @@ final allCategoriesProvider = StreamProvider<List<Category>>((ref) {
 
 final currentCycleProvider = Provider<PaydayCycle>((ref) {
   final startDay = ref.watch(paydayStartDayProvider);
-  return PaydayCycle.forDate(DateTime.now(), startDay: startDay);
+  final today = ref.watch(todayDateProvider);
+  return PaydayCycle.forDate(today, startDay: startDay);
 });
 
 final cycleTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
@@ -119,7 +126,7 @@ final cycleTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
 });
 
 final last7DaysTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(todayDateProvider);
   final start = DateTime(now.year, now.month, now.day).subtract(
     const Duration(days: 6),
   );
@@ -158,12 +165,13 @@ final dailySafeToSpendProvider = Provider<DailySafeToSpendResult>((ref) {
   final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
   final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
   final cycle = ref.watch(currentCycleProvider);
+  final today = ref.watch(todayDateProvider);
   return BudgetCalculator.computeDailySafeToSpend(
     categories: categories,
     cycleTransactions: transactions,
     activeAccounts: accounts,
     cycle: cycle,
-    today: DateTime.now(),
+    today: today,
   );
 });
 

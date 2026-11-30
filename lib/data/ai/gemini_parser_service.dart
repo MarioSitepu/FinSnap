@@ -22,13 +22,21 @@ class GeminiParserService {
     this.proxyUrlLoader,
     this.model = 'gemini-2.0-flash',
     this.timeout = const Duration(seconds: 4),
-  }) : _httpClient = httpClient ?? http.Client();
+  }) : _httpClient = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
 
   final http.Client _httpClient;
+  final bool _ownsClient;
   final ApiKeyLoader apiKeyLoader;
   final ProxyUrlLoader? proxyUrlLoader;
   final String model;
   final Duration timeout;
+
+  void dispose() {
+    if (_ownsClient) {
+      _httpClient.close();
+    }
+  }
 
   Future<ParseResult> parseText(
     String rawText, {

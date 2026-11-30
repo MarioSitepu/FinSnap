@@ -106,5 +106,26 @@ Sumber Dana: BCA
       expect(tx.title, equals('Warteg Bahari'));
       expect(tx.sourceAccount, equals('BCA'));
     });
+
+    test('uses word boundaries for short account names and ignores Total Hemat discount lines', () {
+      const ocrReceipt = '''
+INDOMARET
+Kasir: Andi
+Merchant: Indomaret Sudirman
+Total Bayar: Rp 42.500
+Total Hemat: Rp 3.500
+''';
+      final results = OfflineFallbackParser.parse(
+        ocrReceipt,
+        accountNames: ['Kas', 'BRI', 'BCA'],
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(results, hasLength(1));
+      expect(results.first.amount, equals(42500));
+      // Must NOT falsely match "Kas" inside "Kasir"
+      expect(results.first.sourceAccount, isNull);
+    });
   });
 }

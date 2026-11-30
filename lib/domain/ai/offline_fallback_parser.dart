@@ -176,10 +176,17 @@ final class OfflineFallbackParser {
     return _scaleNumber(match.group(1)!, match.group(2));
   }
 
+  static final RegExp _ignoredReceiptLinePattern = RegExp(
+    r'hemat|diskon|discount|potongan|kembalian|kembali|cashback|poin|voucher',
+    caseSensitive: false,
+  );
+
   static int _extractReceiptAmount(String text) {
-    // Prefer lines explicitly mentioning Total / Total Bayar / Nominal.
+    // Prefer lines explicitly mentioning Total / Total Bayar / Nominal,
+    // while ignoring discount/savings/change lines (e.g. "Total Hemat").
     final lines = text.split('\n');
     for (final line in lines.reversed) {
+      if (_ignoredReceiptLinePattern.hasMatch(line)) continue;
       if (RegExp(r'total|nominal|bayar', caseSensitive: false).hasMatch(line)) {
         final match = _currencyAmountPattern.firstMatch(line);
         if (match != null) {
@@ -189,9 +196,12 @@ final class OfflineFallbackParser {
       }
     }
     var largest = 0;
-    for (final match in _currencyAmountPattern.allMatches(text)) {
-      final parsed = _parsePlainInt(match.group(1)!);
-      if (parsed > largest) largest = parsed;
+    for (final line in lines) {
+      if (_ignoredReceiptLinePattern.hasMatch(line)) continue;
+      for (final match in _currencyAmountPattern.allMatches(line)) {
+        final parsed = _parsePlainInt(match.group(1)!);
+        if (parsed > largest) largest = parsed;
+      }
     }
     return largest;
   }
@@ -252,9 +262,10 @@ final class OfflineFallbackParser {
   ) {
     final hits = <(int index, String name)>[];
     for (final name in accountNames) {
-      final idx = lower.indexOf(name.toLowerCase());
-      if (idx >= 0) {
-        hits.add((idx, name));
+      final escaped = RegExp.escape(name.toLowerCase());
+      final match = RegExp('\\b$escaped\\b').firstMatch(lower);
+      if (match != null) {
+        hits.add((match.start, name));
       }
     }
     hits.sort((a, b) => a.$1.compareTo(b.$1));

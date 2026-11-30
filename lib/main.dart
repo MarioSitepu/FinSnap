@@ -34,7 +34,8 @@ class SakuAiApp extends ConsumerStatefulWidget {
   ConsumerState<SakuAiApp> createState() => _SakuAiAppState();
 }
 
-class _SakuAiAppState extends ConsumerState<SakuAiApp> {
+class _SakuAiAppState extends ConsumerState<SakuAiApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final IntentRouter _intentRouter = IntentRouter();
   StreamSubscription<SakuAiIntentAction>? _intentSub;
@@ -44,7 +45,23 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bootstrap();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _initialized) {
+      final now = DateTime.now();
+      final prev = ref.read(todayDateProvider);
+      if (now.year != prev.year || now.month != prev.month || now.day != prev.day) {
+        ref.read(todayDateProvider.notifier).state = now;
+      }
+      final db = ref.read(appDatabaseProvider);
+      RecurringSchedulerService(db, ref.read(ledgerRepositoryProvider))
+          .runCatchUp(now)
+          .then((_) => AndroidWidgetService.syncFromDatabase(db));
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -85,6 +102,7 @@ class _SakuAiAppState extends ConsumerState<SakuAiApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _intentSub?.cancel();
     super.dispose();
   }
