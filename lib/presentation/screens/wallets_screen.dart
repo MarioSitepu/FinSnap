@@ -1,0 +1,371 @@
+import 'package:finance_app/core/formatters/currency_formatter.dart';
+import 'package:finance_app/core/theme/app_theme.dart';
+import 'package:finance_app/data/database/app_database.dart';
+import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class WalletsScreen extends ConsumerWidget {
+  const WalletsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+    final receivables = ref.watch(openReceivablesProvider).valueOrNull ?? const [];
+    final hideBalance = ref.watch(hideBalanceProvider);
+    final operationalTotal = ref.watch(operationalBalanceProvider);
+    final savingsTotal = ref.watch(savingsBalanceProvider);
+
+    final operationalAccounts = accounts.where((a) => a.isOperational).toList();
+    final savingsAccounts = accounts.where((a) => !a.isOperational).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Dompet & Piutang', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: 'Tambah Dompet',
+            icon: const Icon(Icons.add_card_outlined),
+            onPressed: () => _showAddWalletDialog(context, ref),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        children: [
+          _sectionHeader(
+            context,
+            'Saldo Operasional',
+            CurrencyFormatter.formatIdr(operationalTotal, hidden: hideBalance),
+          ),
+          const SizedBox(height: 8),
+          for (final acc in operationalAccounts)
+            _buildAccountCard(context, ref, acc, hideBalance),
+          const SizedBox(height: 18),
+          _sectionHeader(
+            context,
+            'Tabungan / Non-Operasional',
+            CurrencyFormatter.formatIdr(savingsTotal, hidden: hideBalance),
+          ),
+          const SizedBox(height: 8),
+          if (savingsAccounts.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('Belum ada dompet tabungan terpisah.'),
+              ),
+            )
+          else
+            for (final acc in savingsAccounts)
+              _buildAccountCard(context, ref, acc, hideBalance),
+          const SizedBox(height: 22),
+          _sectionHeader(
+            context,
+            'Piutang / Talangan Aktif',
+            '${receivables.length} item',
+          ),
+          const SizedBox(height: 8),
+          if (receivables.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('Tidak ada talangan yang belum dilunasi.'),
+              ),
+            )
+          else
+            for (final rec in receivables)
+              _buildReceivableCard(context, ref, rec, accounts, hideBalance),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeader(BuildContext context, String title, String trailing) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Text(
+          trailing,
+          style: AppTheme.tabularNumber.copyWith(
+            fontWeight: FontWeight.w700,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccountCard(
+    BuildContext context,
+    WidgetRef ref,
+    Account account,
+    bool hideBalance,
+  ) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          child: Icon(
+            switch (account.type) {
+              AccountType.cash => Icons.payments_outlined,
+              AccountType.bank => Icons.account_balance_outlined,
+              AccountType.ewallet => Icons.phone_android_outlined,
+              AccountType.savings => Icons.savings_outlined,
+            },
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        title: Text(account.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(account.type.name.toUpperCase()),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              CurrencyFormatter.formatIdr(account.currentBalance, hidden: hideBalance),
+              style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w700),
+            ),
+            PopupMenuButton<String>(
+              onSelected: (action) {
+                if (action == 'adjust') {
+                  _showAdjustBalanceDialog(context, ref, account);
+                } else if (action == 'archive') {
+                  ref.read(ledgerRepositoryProvider).archiveAccount(account.id);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'adjust', child: Text('Sesuaikan Saldo')),
+                PopupMenuItem(value: 'archive', child: Text('Arsipkan Dompet')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReceivableCard(
+    BuildContext context,
+    WidgetRef ref,
+    Transaction rec,
+    List<Account> accounts,
+    bool hideBalance,
+  ) {
+    return FutureBuilder<int>(
+      future: ref.read(ledgerRepositoryProvider).getTotalSettledForReceivable(rec.id),
+      builder: (context, snapshot) {
+        final paid = snapshot.data ?? 0;
+        final remaining = (rec.amount - paid).clamp(0, rec.amount);
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(
+              rec.counterpartyName ?? rec.title ?? 'Piutang',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Sisa ${CurrencyFormatter.formatIdr(remaining, hidden: hideBalance)} '
+              'dari ${CurrencyFormatter.formatIdr(rec.amount, hidden: hideBalance)}',
+            ),
+            trailing: FilledButton.tonal(
+              onPressed: accounts.isEmpty
+                  ? null
+                  : () => _showSettleReceivableDialog(
+                        context,
+                        ref,
+                        rec,
+                        remaining,
+                        accounts,
+                      ),
+              child: const Text('Lunasi'),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showAddWalletDialog(BuildContext context, WidgetRef ref) async {
+    final nameCtrl = TextEditingController();
+    final balanceCtrl = TextEditingController(text: '0');
+    var selectedType = AccountType.bank;
+    var isOperational = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Tambah Dompet'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Nama Dompet (mis. BCA, GoPay)'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<AccountType>(
+                initialValue: selectedType,
+                decoration: const InputDecoration(labelText: 'Tipe'),
+                items: AccountType.values
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t.name.toUpperCase())))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  setModalState(() {
+                    selectedType = v;
+                    if (v == AccountType.savings) isOperational = false;
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: balanceCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Saldo Awal (Rp)'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Masuk Saldo Operasional'),
+                value: isOperational,
+                onChanged: (v) => setModalState(() => isOperational = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () async {
+                final name = nameCtrl.text.trim();
+                if (name.isEmpty) return;
+                final initial =
+                    int.tryParse(balanceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                await ref.read(ledgerRepositoryProvider).createAccount(
+                  name: name,
+                  type: selectedType,
+                  initialBalance: initial,
+                  isOperational: isOperational,
+                );
+                final hook = ref.read(onLedgerMutatedProvider);
+                if (hook != null) await hook();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAdjustBalanceDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Account account,
+  ) async {
+    final balanceCtrl = TextEditingController(text: account.currentBalance.toString());
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Sesuaikan Saldo ${account.name}'),
+        content: TextField(
+          controller: balanceCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Saldo Aktual Saat Ini (Rp)',
+            helperText: 'Akan dicatat sebagai transaksi ADJUSTMENT tanpa merusak grafik.',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () async {
+              final target =
+                  int.tryParse(balanceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+              await ref.read(ledgerRepositoryProvider).createBalanceAdjustment(
+                accountId: account.id,
+                actualBalance: target,
+              );
+              final hook = ref.read(onLedgerMutatedProvider);
+              if (hook != null) await hook();
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Sesuaikan'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSettleReceivableDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Transaction rec,
+    int remaining,
+    List<Account> accounts,
+  ) async {
+    final amountCtrl = TextEditingController(text: remaining.toString());
+    var destinationId = accounts.first.id;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: Text('Pelunasan ${rec.counterpartyName ?? 'Piutang'}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amountCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Nominal Diterima (Rp)',
+                  helperText: 'Bisa cicil sebagian atau langsung lunas penuh.',
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: destinationId,
+                decoration: const InputDecoration(labelText: 'Masuk ke Dompet'),
+                items: accounts
+                    .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setModalState(() => destinationId = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () async {
+                final amount =
+                    int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                if (amount <= 0) return;
+                await ref.read(ledgerRepositoryProvider).settleReceivable(
+                  parentTransactionId: rec.id,
+                  amount: amount,
+                  destinationAccountId: destinationId,
+                );
+                final hook = ref.read(onLedgerMutatedProvider);
+                if (hook != null) await hook();
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Catat Pelunasan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

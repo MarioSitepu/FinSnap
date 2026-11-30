@@ -1,0 +1,809 @@
+import 'package:drift/drift.dart' as drift;
+import 'package:finance_app/core/formatters/currency_formatter.dart';
+import 'package:finance_app/core/theme/app_theme.dart';
+import 'package:finance_app/data/database/app_database.dart';
+import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/domain/ai/parsed_transaction.dart';
+import 'package:finance_app/domain/calculator/mini_calculator.dart';
+import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+enum QuickEntryMode { manual, ai, ocr }
+
+Future<void> showQuickEntrySheet(
+  BuildContext context, {
+  QuickEntryMode initialMode = QuickEntryMode.manual,
+  Transaction? existingTransaction,
+  String? initialSharedImagePath,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (context) => QuickEntrySheet(
+      initialMode: initialMode,
+      existingTransaction: existingTransaction,
+      initialSharedImagePath: initialSharedImagePath,
+    ),
+  );
+}
+
+class QuickEntrySheet extends ConsumerStatefulWidget {
+  const QuickEntrySheet({
+    super.key,
+    this.initialMode = QuickEntryMode.manual,
+    this.existingTransaction,
+    this.initialSharedImagePath,
+  });
+
+  final QuickEntryMode initialMode;
+  final Transaction? existingTransaction;
+  final String? initialSharedImagePath;
+
+  @override
+  ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
+}
+
+class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
+  late QuickEntryMode _mode;
+  late TransactionType _type;
+  late MiniCalculator _calculator;
+  late DateTime _transactionDate;
+
+  int? _accountId;
+  int? _toAccountId;
+  int? _categoryId;
+  bool _isReceivable = false;
+  bool _isSaving = false;
+  bool _isParsing = false;
+
+  final _titleController = TextEditingController();
+  final _noteController = TextEditingController();
+  final _adminFeeController = TextEditingController(text: '0');
+  final _counterpartyController = TextEditingController();
+  final _aiInputController = TextEditingController();
+
+  ParseResult? _aiResult;
+  String? _ocrHash;
+  String? _receiptPath;
+  Transaction? _duplicateWarning;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initialMode;
+    final existing = widget.existingTransaction;
+    if (existing != null) {
+      _type = existing.type == TransactionType.transfer ||
+              existing.type == TransactionType.income
+          ? existing.type
+          : TransactionType.expense;
+      _calculator = MiniCalculator(initialValue: existing.amount);
+      _transactionDate = existing.transactionDate;
+      _accountId = existing.accountId;
+      _toAccountId = existing.toAccountId;
+      _categoryId = existing.categoryId;
+      _isReceivable = existing.isReceivable;
+      _titleController.text = existing.title ?? '';
+      _noteController.text = existing.note ?? '';
+      _adminFeeController.text = existing.adminFee.toString();
+      _counterpartyController.text = existing.counterpartyName ?? '';
+      _ocrHash = existing.ocrHash;
+      _receiptPath = existing.receiptImagePath;
+    } else {
+      _type = TransactionType.expense;
+      _calculator = MiniCalculator();
+      _transactionDate = DateTime.now();
+    }
+
+    if (widget.initialSharedImagePath != null) {
+      _mode = QuickEntryMode.ocr;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _processReceiptImage(widget.initialSharedImagePath!);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _noteController.dispose();
+    _adminFeeController.dispose();
+    _counterpartyController.dispose();
+    _aiInputController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+    final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+
+    if (_accountId == null && accounts.isNotEmpty) {
+      _accountId = accounts.first.id;
+    }
+    if (_type == TransactionType.transfer &&
+        _toAccountId == null &&
+        accounts.length > 1) {
+      _toAccountId = accounts.firstWhere((a) => a.id != _accountId).id;
+    }
+
+    final filteredCategories = categories.where((c) {
+      if (_type == TransactionType.income) return c.flowType == FlowType.income;
+      return c.flowType == FlowType.expense;
+    }).toList();
+
+    if (_type != TransactionType.transfer &&
+        (_categoryId == null ||
+            !filteredCategories.any((c) => c.id == _categoryId)) &&
+        filteredCategories.isNotEmpty) {
+      _categoryId = filteredCategories.first.id;
+    }
+
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (widget.existingTransaction == null)
+              SegmentedButton<QuickEntryMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: QuickEntryMode.manual,
+                    icon: Icon(Icons.calculate_outlined, size: 18),
+                    label: Text('Manual'),
+                  ),
+                  ButtonSegment(
+                    value: QuickEntryMode.ai,
+                    icon: Icon(Icons.auto_awesome_outlined, size: 18),
+                    label: Text('AI Teks'),
+                  ),
+                  ButtonSegment(
+                    value: QuickEntryMode.ocr,
+                    icon: Icon(Icons.document_scanner_outlined, size: 18),
+                    label: Text('Struk'),
+                  ),
+                ],
+                selected: {_mode},
+                onSelectionChanged: (sel) => setState(() => _mode = sel.first),
+              )
+            else
+              Text(
+                'Edit Transaksi',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            const SizedBox(height: 14),
+            if (_duplicateWarning != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusYellow.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.statusYellow),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: AppTheme.statusYellow),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Potensi duplikat struk: "${_duplicateWarning!.title ?? 'Transaksi'}" '
+                        '(${CurrencyFormatter.formatIdr(_duplicateWarning!.amount)}) sudah tercatat.',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            switch (_mode) {
+              QuickEntryMode.manual => _buildManualForm(accounts, filteredCategories),
+              QuickEntryMode.ai => _buildAiForm(accounts, categories),
+              QuickEntryMode.ocr => _buildOcrForm(accounts, categories),
+            },
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildManualForm(List<Account> accounts, List<Category> categories) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<TransactionType>(
+          segments: const [
+            ButtonSegment(value: TransactionType.expense, label: Text('Keluar')),
+            ButtonSegment(value: TransactionType.income, label: Text('Masuk')),
+            ButtonSegment(value: TransactionType.transfer, label: Text('Transfer')),
+          ],
+          selected: {_type},
+          onSelectionChanged: (sel) {
+            setState(() {
+              _type = sel.first;
+              if (_type != TransactionType.expense) {
+                _isReceivable = false;
+              }
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (_calculator.hasPendingOperator)
+                Text(
+                  _calculator.expression,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              Text(
+                CurrencyFormatter.formatIdr(_calculator.currentValue),
+                key: const Key('quick_entry_amount_display'),
+                style: AppTheme.tabularNumber.copyWith(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _buildCalculatorKeypad(),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<int>(
+                initialValue: _accountId,
+                decoration: InputDecoration(
+                  labelText: _type == TransactionType.income ? 'Ke Dompet' : 'Dompet Sumber',
+                ),
+                items: accounts
+                    .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                    .toList(),
+                onChanged: (v) => setState(() => _accountId = v),
+              ),
+            ),
+            if (_type == TransactionType.transfer) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: DropdownButtonFormField<int>(
+                  initialValue: _toAccountId,
+                  decoration: const InputDecoration(labelText: 'Dompet Tujuan'),
+                  items: accounts
+                      .where((a) => a.id != _accountId)
+                      .map((a) => DropdownMenuItem(value: a.id, child: Text(a.name)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _toAccountId = v),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: DropdownButtonFormField<int>(
+                  initialValue: _categoryId,
+                  decoration: const InputDecoration(labelText: 'Kategori'),
+                  items: categories
+                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _categoryId = v),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (_type == TransactionType.transfer) ...[
+          TextField(
+            controller: _adminFeeController,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Biaya Admin (Rp)',
+              hintText: 'Contoh: 1000',
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        TextField(
+          controller: _titleController,
+          decoration: const InputDecoration(
+            labelText: 'Judul / Merchant',
+            hintText: 'Contoh: Parkir, Kopi Kenangan, Warteg',
+          ),
+        ),
+        if (_type == TransactionType.expense) ...[
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Tandai sebagai Piutang / Talangan'),
+            subtitle: const Text('Saldo berkurang, tapi tidak masuk grafik pengeluaran pribadi'),
+            value: _isReceivable,
+            onChanged: (val) => setState(() => _isReceivable = val),
+          ),
+          if (_isReceivable)
+            TextField(
+              controller: _counterpartyController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Teman / Pihak',
+                hintText: 'Contoh: Budi',
+              ),
+            ),
+        ],
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          key: const Key('quick_entry_save_button'),
+          onPressed: _isSaving ? null : _saveManual,
+          icon: const Icon(Icons.check_rounded),
+          label: Text(widget.existingTransaction == null ? 'Simpan Transaksi' : 'Simpan Perubahan'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalculatorKeypad() {
+    Widget keyBtn(String label, VoidCallback onTap, {bool accent = false}) {
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: SizedBox(
+            height: 44,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                backgroundColor: accent
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () {
+                setState(onTap);
+              },
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: accent ? Theme.of(context).colorScheme.primary : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            keyBtn('7', () => _calculator.inputDigit('7')),
+            keyBtn('8', () => _calculator.inputDigit('8')),
+            keyBtn('9', () => _calculator.inputDigit('9')),
+            keyBtn('÷', () => _calculator.inputOperator('÷'), accent: true),
+          ],
+        ),
+        Row(
+          children: [
+            keyBtn('4', () => _calculator.inputDigit('4')),
+            keyBtn('5', () => _calculator.inputDigit('5')),
+            keyBtn('6', () => _calculator.inputDigit('6')),
+            keyBtn('×', () => _calculator.inputOperator('×'), accent: true),
+          ],
+        ),
+        Row(
+          children: [
+            keyBtn('1', () => _calculator.inputDigit('1')),
+            keyBtn('2', () => _calculator.inputDigit('2')),
+            keyBtn('3', () => _calculator.inputDigit('3')),
+            keyBtn('-', () => _calculator.inputOperator('-'), accent: true),
+          ],
+        ),
+        Row(
+          children: [
+            keyBtn('000', _calculator.inputTripleZero),
+            keyBtn('0', () => _calculator.inputDigit('0')),
+            keyBtn('⌫', _calculator.backspace),
+            keyBtn('+', () => _calculator.inputOperator('+'), accent: true),
+          ],
+        ),
+        Row(
+          children: [
+            keyBtn('C', _calculator.clear),
+            keyBtn('=', _calculator.evaluate, accent: true),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAiForm(List<Account> accounts, List<Category> categories) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _aiInputController,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Ketik transaksi bahasa sehari-hari',
+            hintText: 'Contoh: Beli pertalite 30rb tunai dan es teh 5rb qris bca',
+          ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _isParsing
+              ? null
+              : () => _runHybridParse(_aiInputController.text, accounts, categories),
+          icon: _isParsing
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.auto_awesome),
+          label: Text(_isParsing ? 'Memproses...' : 'Analisis Transaksi'),
+        ),
+        if (_aiResult != null) ...[
+          const SizedBox(height: 14),
+          _buildParsedPreviewList(_aiResult!, accounts, categories),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildOcrForm(List<Account> accounts, List<Category> categories) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isParsing ? null : () => _pickAndScan(ImageSource.camera),
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: const Text('Kamera'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _isParsing ? null : () => _pickAndScan(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Galeri / QRIS'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Privasi terjaga: OCR berjalan 100% di perangkat (ML Kit). Foto struk tidak pernah diunggah.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (_isParsing) ...[
+          const SizedBox(height: 16),
+          const Center(child: CircularProgressIndicator()),
+        ],
+        if (_aiResult != null) ...[
+          const SizedBox(height: 14),
+          _buildParsedPreviewList(_aiResult!, accounts, categories),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildParsedPreviewList(
+    ParseResult result,
+    List<Account> accounts,
+    List<Category> categories,
+  ) {
+    if (result.transactions.isEmpty) {
+      return const Text(
+        'Belum ditemukan nominal transaksi. Coba ketik ulang dengan nominal jelas (mis. 25rb).',
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Chip(
+              label: Text(
+                result.source == ParseSource.geminiOnline
+                    ? 'Gemini Flash AI'
+                    : 'Offline Regex Fallback',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            if (result.fallbackReason != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  result.fallbackReason!,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final tx in result.transactions)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                '${tx.type.name.toUpperCase()} • ${tx.sourceAccount ?? accounts.firstOrNull?.name ?? '-'}'
+                '${tx.destinationAccount != null ? ' → ${tx.destinationAccount}' : ''}'
+                '${tx.suggestedCategory != null ? ' • ${tx.suggestedCategory}' : ''}'
+                '${tx.adminFee > 0 ? ' • Admin ${CurrencyFormatter.formatIdr(tx.adminFee)}' : ''}',
+              ),
+              trailing: Text(
+                CurrencyFormatter.formatIdr(tx.amount),
+                style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: _isSaving
+              ? null
+              : () => _saveParsedTransactions(result.transactions, accounts, categories),
+          icon: const Icon(Icons.check_circle_outline),
+          label: Text('Simpan ${result.transactions.length} Transaksi'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickAndScan(ImageSource source) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: source);
+    if (picked == null) return;
+    await _processReceiptImage(picked.path);
+  }
+
+  Future<void> _processReceiptImage(String path) async {
+    setState(() {
+      _isParsing = true;
+      _receiptPath = path;
+      _duplicateWarning = null;
+    });
+    try {
+      final ocr = await ref.read(ocrReceiptServiceProvider).extractFromImagePath(path);
+      _ocrHash = ocr.ocrHash;
+      final repo = ref.read(ledgerRepositoryProvider);
+      final dup = await repo.findPotentialDuplicate(
+        ocrHash: ocr.ocrHash,
+        aroundTime: DateTime.now(),
+      );
+      final accounts = await repo.getActiveAccounts();
+      final categories = await repo.getActiveCategories();
+      if (mounted) {
+        setState(() => _duplicateWarning = dup);
+      }
+      await _runHybridParse(ocr.rawText, accounts, categories);
+    } finally {
+      if (mounted) setState(() => _isParsing = false);
+    }
+  }
+
+  Future<void> _runHybridParse(
+    String rawText,
+    List<Account> accounts,
+    List<Category> categories,
+  ) async {
+    setState(() => _isParsing = true);
+    try {
+      final parser = ref.read(geminiParserServiceProvider);
+      final result = await parser.parseText(
+        rawText,
+        accountNames: accounts.map((a) => a.name).toList(),
+        categoryNames: categories.map((c) => c.name).toList(),
+      );
+      if (result.transactions.isNotEmpty && _duplicateWarning == null) {
+        final first = result.transactions.first;
+        final dup = await ref.read(ledgerRepositoryProvider).findPotentialDuplicate(
+          ocrHash: _ocrHash,
+          amount: first.amount,
+          title: first.title,
+          aroundTime: first.transactionDate ?? DateTime.now(),
+        );
+        if (mounted) setState(() => _duplicateWarning = dup);
+      }
+      if (mounted) {
+        setState(() => _aiResult = result);
+      }
+    } finally {
+      if (mounted) setState(() => _isParsing = false);
+    }
+  }
+
+  Future<void> _saveManual() async {
+    _calculator.evaluate();
+    final amount = _calculator.currentValue;
+    if (amount <= 0 || _accountId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masukkan nominal lebih dari Rp 0')),
+      );
+      return;
+    }
+    if (_type == TransactionType.transfer &&
+        (_toAccountId == null || _toAccountId == _accountId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih dompet tujuan transfer yang berbeda')),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final repo = ref.read(ledgerRepositoryProvider);
+      final adminFee = _type == TransactionType.transfer
+          ? (int.tryParse(_adminFeeController.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+          : 0;
+
+      final companion = TransactionsCompanion(
+        type: drift.Value(_type),
+        amount: drift.Value(amount),
+        adminFee: drift.Value(adminFee),
+        accountId: drift.Value(_accountId!),
+        toAccountId: drift.Value(_type == TransactionType.transfer ? _toAccountId : null),
+        categoryId: drift.Value(_type == TransactionType.transfer ? null : _categoryId),
+        title: drift.Value(
+          _titleController.text.trim().isEmpty ? null : _titleController.text.trim(),
+        ),
+        note: drift.Value(
+          _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+        ),
+        isReceivable: drift.Value(_type == TransactionType.expense && _isReceivable),
+        counterpartyName: drift.Value(
+          _isReceivable && _counterpartyController.text.trim().isNotEmpty
+              ? _counterpartyController.text.trim()
+              : null,
+        ),
+        receiptImagePath: drift.Value(_receiptPath),
+        ocrHash: drift.Value(_ocrHash),
+        transactionDate: drift.Value(_transactionDate),
+      );
+
+      if (widget.existingTransaction != null) {
+        await repo.updateTransaction(widget.existingTransaction!.id, companion);
+      } else {
+        await repo.addTransaction(companion);
+      }
+
+      final hook = ref.read(onLedgerMutatedProvider);
+      if (hook != null) await hook();
+
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _saveParsedTransactions(
+    List<ParsedTransaction> items,
+    List<Account> accounts,
+    List<Category> categories,
+  ) async {
+    if (accounts.isEmpty) return;
+    setState(() => _isSaving = true);
+    try {
+      final repo = ref.read(ledgerRepositoryProvider);
+      for (final item in items) {
+        final sourceAcc = _matchAccount(item.sourceAccount, accounts) ?? accounts.first;
+        final destAcc = item.type == TransactionType.transfer
+            ? (_matchAccount(item.destinationAccount, accounts) ??
+                accounts.firstWhere((a) => a.id != sourceAcc.id, orElse: () => sourceAcc))
+            : null;
+        final cat = item.type == TransactionType.transfer
+            ? null
+            : _matchCategory(item.suggestedCategory, categories, item.type);
+
+        final effectiveType =
+            (item.type == TransactionType.transfer && destAcc?.id == sourceAcc.id)
+                ? TransactionType.expense
+                : item.type;
+
+        await repo.addTransaction(
+          TransactionsCompanion.insert(
+            type: effectiveType,
+            amount: item.amount,
+            adminFee: drift.Value(
+              effectiveType == TransactionType.transfer ? item.adminFee : 0,
+            ),
+            accountId: sourceAcc.id,
+            toAccountId: drift.Value(
+              effectiveType == TransactionType.transfer ? destAcc?.id : null,
+            ),
+            categoryId: drift.Value(cat?.id),
+            title: drift.Value(item.title),
+            note: drift.Value(item.note),
+            isReceivable: drift.Value(
+              effectiveType == TransactionType.expense && item.isReceivable,
+            ),
+            counterpartyName: drift.Value(item.counterpartyName),
+            receiptImagePath: drift.Value(_receiptPath),
+            ocrHash: drift.Value(_ocrHash),
+            transactionDate: item.transactionDate ?? DateTime.now(),
+          ),
+        );
+      }
+
+      final hook = ref.read(onLedgerMutatedProvider);
+      if (hook != null) await hook();
+
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Account? _matchAccount(String? name, List<Account> accounts) {
+    if (name == null || name.isEmpty) return null;
+    final lower = name.toLowerCase();
+    for (final a in accounts) {
+      if (a.name.toLowerCase() == lower || a.name.toLowerCase().contains(lower)) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  Category? _matchCategory(
+    String? name,
+    List<Category> categories,
+    TransactionType type,
+  ) {
+    final targetFlow =
+        type == TransactionType.income ? FlowType.income : FlowType.expense;
+    final pool = categories.where((c) => c.flowType == targetFlow).toList();
+    if (pool.isEmpty) return null;
+    if (name != null && name.isNotEmpty) {
+      final lower = name.toLowerCase();
+      for (final c in pool) {
+        if (c.name.toLowerCase() == lower || c.name.toLowerCase().contains(lower)) {
+          return c;
+        }
+      }
+    }
+    return pool.first;
+  }
+}

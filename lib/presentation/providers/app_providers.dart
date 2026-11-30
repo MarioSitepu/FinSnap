@@ -1,0 +1,156 @@
+import 'package:finance_app/data/ai/gemini_parser_service.dart';
+import 'package:finance_app/data/ai/ocr_receipt_service.dart';
+import 'package:finance_app/data/database/app_database.dart';
+import 'package:finance_app/data/repositories/ledger_repository.dart';
+import 'package:finance_app/domain/budget/budget_calculator.dart';
+import 'package:finance_app/domain/budget/payday_cycle.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const String kPrefPaydayStartDay = 'sakuai_payday_start_day';
+const String kPrefHideBalance = 'sakuai_hide_balance';
+const String kSecureGeminiApiKey = 'sakuai_gemini_api_key';
+const String kSecureGeminiProxyUrl = 'sakuai_gemini_proxy_url';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
+  return LedgerRepository(ref.watch(appDatabaseProvider));
+});
+
+final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
+  return const FlutterSecureStorage();
+});
+
+final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  return GeminiParserService(
+    apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
+    proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
+  );
+});
+
+final ocrReceiptServiceProvider = Provider<OcrReceiptService>((ref) {
+  final service = OcrReceiptService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Optional callback invoked after any ledger mutation (used by Android Widget sync).
+final onLedgerMutatedProvider = Provider<Future<void> Function()?>((ref) => null);
+
+class PaydayStartDayNotifier extends StateNotifier<int> {
+  PaydayStartDayNotifier() : super(1) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getInt(kPrefPaydayStartDay);
+    if (saved != null && saved >= 1 && saved <= 28) {
+      state = saved;
+    }
+  }
+
+  Future<void> setStartDay(int day) async {
+    final clamped = day.clamp(1, 28);
+    state = clamped;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(kPrefPaydayStartDay, clamped);
+  }
+}
+
+final paydayStartDayProvider = StateNotifierProvider<PaydayStartDayNotifier, int>(
+  (ref) => PaydayStartDayNotifier(),
+);
+
+class HideBalanceNotifier extends StateNotifier<bool> {
+  HideBalanceNotifier() : super(false) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    state = prefs.getBool(kPrefHideBalance) ?? false;
+  }
+
+  Future<void> toggle() async {
+    state = !state;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPrefHideBalance, state);
+  }
+}
+
+final hideBalanceProvider = StateNotifierProvider<HideBalanceNotifier, bool>(
+  (ref) => HideBalanceNotifier(),
+);
+
+final activeAccountsProvider = StreamProvider<List<Account>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchActiveAccounts();
+});
+
+final activeCategoriesProvider = StreamProvider<List<Category>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchActiveCategories();
+});
+
+final currentCycleProvider = Provider<PaydayCycle>((ref) {
+  final startDay = ref.watch(paydayStartDayProvider);
+  return PaydayCycle.forDate(DateTime.now(), startDay: startDay);
+});
+
+final cycleTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  final cycle = ref.watch(currentCycleProvider);
+  return ref
+      .watch(ledgerRepositoryProvider)
+      .watchTransactionsInRange(cycle.start, cycle.end);
+});
+
+final openReceivablesProvider = StreamProvider<List<Transaction>>((ref) {
+  return ref.watch(ledgerRepositoryProvider).watchOpenReceivables();
+});
+
+final operationalBalanceProvider = Provider<int>((ref) {
+  final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+  var sum = 0;
+  for (final a in accounts) {
+    if (a.isOperational && !a.isArchived) {
+      sum += a.currentBalance;
+    }
+  }
+  return sum;
+});
+
+final savingsBalanceProvider = Provider<int>((ref) {
+  final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+  var sum = 0;
+  for (final a in accounts) {
+    if (!a.isOperational && !a.isArchived) {
+      sum += a.currentBalance;
+    }
+  }
+  return sum;
+});
+
+final dailySafeToSpendProvider = Provider<DailySafeToSpendResult>((ref) {
+  final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
+  final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
+  final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
+  final cycle = ref.watch(currentCycleProvider);
+  return BudgetCalculator.computeDailySafeToSpend(
+    categories: categories,
+    cycleTransactions: transactions,
+    activeAccounts: accounts,
+    cycle: cycle,
+    today: DateTime.now(),
+  );
+});
+
+final cycleCashflowProvider = Provider<CycleCashflowSummary>((ref) {
+  final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
+  return BudgetCalculator.computeCashflow(transactions);
+});
