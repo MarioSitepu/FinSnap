@@ -74,7 +74,11 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 48, color: AppTheme.primaryEmerald),
+              Icon(
+                Icons.lock_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(height: 12),
               Text(
                 'FinSnap Terkunci',
@@ -97,9 +101,12 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: i < _enteredPin.length
-                          ? AppTheme.primaryEmerald
+                          ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
-                      border: Border.all(color: AppTheme.primaryEmerald, width: 2),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 2,
+                      ),
                     ),
                   ),
                 ),

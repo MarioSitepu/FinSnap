@@ -169,7 +169,7 @@ class DashboardScreen extends ConsumerWidget {
     bool hideBalance,
   ) {
     final isOverbudget = safeToSpend.mode == DailyAllowanceMode.overbudget;
-    final bgColor = isOverbudget ? AppTheme.statusRed : AppTheme.primaryEmerald;
+    final bgColor = isOverbudget ? AppTheme.statusRed : AppTheme.primaryInk;
 
     return Container(
       padding: const EdgeInsets.all(20),

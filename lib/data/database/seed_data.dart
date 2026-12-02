@@ -16,7 +16,7 @@ Future<void> seedDefaultDataIfEmpty(AppDatabase db) async {
           currentBalance: const Value(0),
           isOperational: const Value(true),
           iconCode: const Value('payments'),
-          colorHex: const Value('#0D7A5F'),
+          colorHex: const Value('#111111'),
         ),
       );
     }

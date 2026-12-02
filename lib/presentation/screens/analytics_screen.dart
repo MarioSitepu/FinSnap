@@ -429,7 +429,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                         toY: totals[i].toDouble(),
                         width: 18,
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                        color: AppTheme.primaryEmerald,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),
@@ -443,17 +443,13 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   Color _parseHexColor(String? hex, int fallbackIndex) {
     const palette = <Color>[
-      Color(0xFF0D7A5F),
-      Color(0xFFEA580C),
-      Color(0xFF2563EB),
-      Color(0xFF7C3AED),
-      Color(0xFFDB2777),
-      Color(0xFF0891B2),
+      Color(0xFF111111),
+      Color(0xFF404040),
+      Color(0xFF737373),
+      Color(0xFFA3A3A3),
+      Color(0xFF262626),
+      Color(0xFF525252),
     ];
-    if (hex != null && hex.startsWith('#') && hex.length == 7) {
-      final parsed = int.tryParse(hex.substring(1), radix: 16);
-      if (parsed != null) return Color(0xFF000000 | parsed);
-    }
     return palette[fallbackIndex % palette.length];
   }
 }

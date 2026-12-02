@@ -1,22 +1,24 @@
 import 'package:flutter/material.dart';
 
-/// Visual design system for FinSnap — clean emerald/slate ledger aesthetic.
+/// Visual design system for FinSnap — minimalist monochrome black & white ledger.
 final class AppTheme {
   AppTheme._();
 
-  static const Color primaryEmerald = Color(0xFF0D7A5F);
-  static const Color primaryDark = Color(0xFF065F46);
-  static const Color canvasLight = Color(0xFFF6F8FA);
+  static const Color primaryInk = Color(0xFF111111);
+  static const Color primaryCharcoal = Color(0xFF262626);
+  static const Color canvasLight = Color(0xFFFAFAFA);
   static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color borderLight = Color(0xFFE2E8F0);
-  static const Color textPrimaryLight = Color(0xFF0F172A);
-  static const Color textMutedLight = Color(0xFF64748B);
+  static const Color borderLight = Color(0xFFE5E5E5);
+  static const Color textPrimaryLight = Color(0xFF111111);
+  static const Color textMutedLight = Color(0xFF737373);
 
-  static const Color canvasDark = Color(0xFF0B1117);
-  static const Color surfaceDark = Color(0xFF141C24);
-  static const Color borderDark = Color(0xFF23303E);
+  static const Color canvasDark = Color(0xFF0A0A0A);
+  static const Color surfaceDark = Color(0xFF141414);
+  static const Color borderDark = Color(0xFF262626);
+  static const Color textPrimaryDark = Color(0xFFFAFAFA);
 
-  static const Color statusGreen = Color(0xFF15803D);
+  // Semantic budget health & cashflow accents (PRD F-402)
+  static const Color statusGreen = Color(0xFF16A34A);
   static const Color statusYellow = Color(0xFFD97706);
   static const Color statusRed = Color(0xFFDC2626);
 
@@ -25,10 +27,15 @@ final class AppTheme {
   );
 
   static ThemeData light() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryEmerald,
-      primary: primaryEmerald,
+    const colorScheme = ColorScheme.light(
+      primary: primaryInk,
+      onPrimary: Colors.white,
+      secondary: primaryCharcoal,
+      onSecondary: Colors.white,
       surface: surfaceLight,
+      onSurface: textPrimaryLight,
+      onSurfaceVariant: textMutedLight,
+      outline: borderLight,
       error: statusRed,
     );
 
@@ -65,13 +72,13 @@ final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryEmerald, width: 1.5),
+          borderSide: const BorderSide(color: primaryInk, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primaryEmerald,
+          backgroundColor: primaryInk,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
@@ -79,9 +86,37 @@ final class AppTheme {
           ),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primaryInk,
+          side: const BorderSide(color: borderLight),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: primaryInk,
+        foregroundColor: Colors.white,
+        elevation: 1,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return primaryInk;
+            return surfaceLight;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return Colors.white;
+            return primaryInk;
+          }),
+          side: WidgetStateProperty.all(const BorderSide(color: borderLight)),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surfaceLight,
-        indicatorColor: primaryEmerald.withValues(alpha: 0.14),
+        indicatorColor: primaryInk.withValues(alpha: 0.1),
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
@@ -90,12 +125,16 @@ final class AppTheme {
   }
 
   static ThemeData dark() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryEmerald,
-      brightness: Brightness.dark,
-      primary: const Color(0xFF10B981),
+    const colorScheme = ColorScheme.dark(
+      primary: textPrimaryDark,
+      onPrimary: primaryInk,
+      secondary: Color(0xFFD4D4D4),
+      onSecondary: primaryInk,
       surface: surfaceDark,
-      error: const Color(0xFFF87171),
+      onSurface: textPrimaryDark,
+      onSurfaceVariant: Color(0xFFA3A3A3),
+      outline: borderDark,
+      error: Color(0xFFF87171),
     );
 
     return ThemeData(
@@ -104,6 +143,7 @@ final class AppTheme {
       scaffoldBackgroundColor: canvasDark,
       appBarTheme: const AppBarTheme(
         backgroundColor: canvasDark,
+        foregroundColor: textPrimaryDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -115,6 +155,28 @@ final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: borderDark),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: textPrimaryDark,
+          foregroundColor: primaryInk,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: textPrimaryDark,
+        foregroundColor: primaryInk,
+        elevation: 1,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaceDark,
+        indicatorColor: Colors.white.withValues(alpha: 0.12),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),
     );

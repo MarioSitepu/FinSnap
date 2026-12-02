@@ -128,7 +128,7 @@ class LedgerRepository {
     int initialBalance = 0,
     bool isOperational = true,
     String iconCode = 'wallet',
-    String colorHex = '#0D7A5F',
+    String colorHex = '#111111',
   }) {
     return _db.into(_db.accounts).insert(
       AccountsCompanion.insert(
@@ -154,7 +154,7 @@ class LedgerRepository {
     BudgetNature budgetNature = BudgetNature.variable,
     int? monthlyBudgetLimit,
     String iconCode = 'category',
-    String colorHex = '#0D7A5F',
+    String colorHex = '#111111',
     int sortOrder = 0,
   }) {
     return _db.into(_db.categories).insert(
