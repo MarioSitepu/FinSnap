@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 final class OcrExtractionResult {
@@ -17,11 +18,18 @@ final class OcrExtractionResult {
 /// Original receipt images stay strictly on-device and are never uploaded.
 class OcrReceiptService {
   OcrReceiptService({TextRecognizer? recognizer})
-      : _recognizer = recognizer ?? TextRecognizer(script: TextRecognitionScript.latin);
+      : _recognizer = kIsWeb
+            ? null
+            : (recognizer ?? TextRecognizer(script: TextRecognitionScript.latin));
 
-  final TextRecognizer _recognizer;
+  final TextRecognizer? _recognizer;
 
   Future<OcrExtractionResult> extractFromImagePath(String imagePath) async {
+    if (kIsWeb || _recognizer == null) {
+      throw UnsupportedError(
+        'Scan OCR on-device ML Kit hanya tersedia di perangkat Android.',
+      );
+    }
     final inputImage = InputImage.fromFilePath(imagePath);
     final recognized = await _recognizer.processImage(inputImage);
     final rawText = recognized.text.trim();
@@ -30,5 +38,7 @@ class OcrReceiptService {
     return OcrExtractionResult(rawText: rawText, ocrHash: hash);
   }
 
-  Future<void> dispose() => _recognizer.close();
+  Future<void> dispose() async {
+    await _recognizer?.close();
+  }
 }
