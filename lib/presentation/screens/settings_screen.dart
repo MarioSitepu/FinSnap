@@ -51,13 +51,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final expenseCategories =
         categories.where((c) => c.flowType == FlowType.expense).toList();
 
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pengaturan & Anggaran', style: TextStyle(fontWeight: FontWeight.w800)),
+        toolbarHeight: 64,
+        titleSpacing: isWide ? 32 : 20,
+        title: Text(
+          'Pengaturan',
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 40),
+            children: [
           Card(
             child: ListTile(
               title: const Text('Tanggal Awal Siklus (Payday)'),
@@ -199,7 +213,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/domain/ai/financial_qa_engine.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/widgets/receipt_divider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final summary = ref.watch(cycleCashflowProvider);
     final burnRate = ref.watch(burnRateReportProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
@@ -38,10 +40,12 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
     final last7DaysTransactions =
         ref.watch(last7DaysTransactionsProvider).valueOrNull ?? transactions;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
 
     final categoryMap = {for (final c in categories) c.id: c};
     final entries = summary.expenseByCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final totalCategorized = entries.fold<int>(0, (acc, e) => acc + e.value);
 
     final filteredTx = _selectedCategoryId == null
         ? const <Transaction>[]
@@ -56,253 +60,167 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analitik Arus Kas', style: TextStyle(fontWeight: FontWeight.w800)),
+        toolbarHeight: 64,
+        titleSpacing: isWide ? 32 : 20,
+        title: Text(
+          'Analitik',
+          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          _buildNetCashflowCard(context, summary.totalIncome, summary.totalExpense,
-              summary.netCashflow, summary.totalAdminFees, hideBalance),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildNetCashflowHeader(
+                  context,
+                  summary.totalIncome,
+                  summary.totalExpense,
+                  summary.netCashflow,
+                  summary.totalAdminFees,
+                  hideBalance,
+                ),
+                const SizedBox(height: 16),
+                if (isWide)
                   Row(
-                    children: [
-                      const Icon(Icons.insights_outlined, size: 18),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Burn Rate & AI Insights',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _loadingInsight
-                            ? null
-                            : () async {
-                                setState(() => _loadingInsight = true);
-                                try {
-                                  final text = await ref
-                                      .read(geminiInsightsServiceProvider)
-                                      .generateInsight(burnRate);
-                                  if (mounted) {
-                                    setState(() => _aiInsightText = text);
-                                  }
-                                } finally {
-                                  if (mounted) {
-                                    setState(() => _loadingInsight = false);
-                                  }
-                                }
-                              },
-                        child: Text(_loadingInsight ? 'Menganalisis...' : 'Tanya AI'),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    _aiInsightText ?? burnRate.buildOfflineAdvice(),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'Proporsi Pengeluaran per Kategori',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          if (entries.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'Belum ada pengeluaran di siklus ini untuk ditampilkan pada grafik.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          else ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: 200,
-                      child: PieChart(
-                        PieChartData(
-                          centerSpaceRadius: 48,
-                          sectionsSpace: 2,
-                          pieTouchData: PieTouchData(
-                            touchCallback: (event, response) {
-                              if (event is! FlTapUpEvent) return;
-                              final idx = response?.touchedSection?.touchedSectionIndex;
-                              if (idx != null && idx >= 0 && idx < entries.length) {
-                                final tappedId = entries[idx].key;
-                                setState(() {
-                                  _selectedCategoryId =
-                                      _selectedCategoryId == tappedId ? null : tappedId;
-                                });
-                              }
-                            },
-                          ),
-                          sections: [
-                            for (var i = 0; i < entries.length; i++)
-                              PieChartSectionData(
-                                value: entries[i].value.toDouble(),
-                                color: _parseHexColor(
-                                  categoryMap[entries[i].key]?.colorHex,
-                                  i,
-                                ),
-                                radius: _selectedCategoryId == entries[i].key ? 62 : 52,
-                                showTitle: false,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (var i = 0; i < entries.length; i++)
-                          FilterChip(
-                            selected: _selectedCategoryId == entries[i].key,
-                            avatar: CircleAvatar(
-                              radius: 6,
-                              backgroundColor: _parseHexColor(
-                                categoryMap[entries[i].key]?.colorHex,
-                                i,
-                              ),
-                            ),
-                            label: Text(
-                              '${categoryMap[entries[i].key]?.name ?? 'Lainnya'} '
-                              '(${CurrencyFormatter.formatCompactIdr(entries[i].value)})',
-                            ),
-                            onSelected: (_) {
-                              setState(() {
-                                _selectedCategoryId =
-                                    _selectedCategoryId == entries[i].key
-                                        ? null
-                                        : entries[i].key;
-                              });
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_selectedCategoryId != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Detail Kategori: ${categoryMap[_selectedCategoryId]?.name ?? ''}',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              for (final tx in filteredTx)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    title: Text(tx.title ?? 'Transaksi'),
-                    subtitle: Text(DateFormat('d MMM, HH:mm').format(tx.transactionDate)),
-                    trailing: Text(
-                      CurrencyFormatter.formatIdr(-tx.amount, hidden: hideBalance),
-                      style: AppTheme.tabularNumber.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.statusRed,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ],
-          const SizedBox(height: 18),
-          Text(
-            'Tren Pengeluaran 7 Hari Terakhir',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          _buildWeeklyBarChart(context, last7DaysTransactions),
-          const SizedBox(height: 18),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Tanya Keuanganmu (Q&A Offline)',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: _qaController,
-                          decoration: const InputDecoration(
-                            hintText: 'Contoh: Total makan dan kopi 30 hari terakhir?',
-                          ),
-                          onSubmitted: (_) => _runQa(),
+                        flex: 6,
+                        child: _buildWeeklyBarCard(context, last7DaysTransactions),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        flex: 5,
+                        child: _buildCategoryShareCard(
+                          context,
+                          entries,
+                          totalCategorized,
+                          categoryMap,
+                          filteredTx,
+                          hideBalance,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        tooltip: 'Tanya',
-                        onPressed: _runQa,
-                        icon: const Icon(Icons.send_rounded),
-                      ),
                     ],
+                  )
+                else ...[
+                  _buildWeeklyBarCard(context, last7DaysTransactions),
+                  const SizedBox(height: 16),
+                  _buildCategoryShareCard(
+                    context,
+                    entries,
+                    totalCategorized,
+                    categoryMap,
+                    filteredTx,
+                    hideBalance,
                   ),
-                  if (_qaAnswer != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _qaAnswer!,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  ],
                 ],
-              ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'Evaluasi burn rate',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: _loadingInsight
+                                  ? null
+                                  : () async {
+                                      setState(() => _loadingInsight = true);
+                                      try {
+                                        final text = await ref
+                                            .read(geminiInsightsServiceProvider)
+                                            .generateInsight(burnRate);
+                                        if (mounted) {
+                                          setState(() => _aiInsightText = text);
+                                        }
+                                      } finally {
+                                        if (mounted) {
+                                          setState(() => _loadingInsight = false);
+                                        }
+                                      }
+                                    },
+                              child: Text(
+                                _loadingInsight ? 'Menganalisis...' : 'Ringkas AI',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _aiInsightText ?? burnRate.buildOfflineAdvice(),
+                          style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Tanya riwayat transaksi', style: theme.textTheme.titleSmall),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _qaController,
+                                decoration: const InputDecoration(
+                                  hintText: 'Total makan dan kopi 30 hari terakhir',
+                                ),
+                                onSubmitted: (_) => _runQa(),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 44,
+                              child: FilledButton(
+                                onPressed: _runQa,
+                                child: const Text('Tanya'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_qaAnswer != null) ...[
+                          const SizedBox(height: 12),
+                          ReceiptDivider(color: theme.dividerColor),
+                          const SizedBox(height: 12),
+                          Text(
+                            _qaAnswer!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Future<void> _runQa() async {
-    final q = _qaController.text.trim();
-    if (q.isEmpty) return;
-    final answer = await FinancialQaEngine(ref.read(appDatabaseProvider))
-        .answerQuestion(q);
-    if (mounted) {
-      setState(() => _qaAnswer = answer);
-    }
-  }
-
-  Widget _buildNetCashflowCard(
+  Widget _buildNetCashflowHeader(
     BuildContext context,
     int income,
     int expense,
@@ -310,56 +228,91 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     int adminFees,
     bool hideBalance,
   ) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Net Cashflow Siklus Ini', style: Theme.of(context).textTheme.bodySmall),
+            Text('Arus kas bersih siklus ini', style: theme.textTheme.bodySmall),
             const SizedBox(height: 4),
             Text(
               CurrencyFormatter.formatIdr(net, showSign: true, hidden: hideBalance),
               style: AppTheme.tabularNumber.copyWith(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: net >= 0 ? AppTheme.statusGreen : AppTheme.statusRed,
+                fontSize: 28,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.6,
+                color: net >= 0 ? theme.colorScheme.onSurface : AppTheme.statusRed,
               ),
             ),
+            const SizedBox(height: 16),
+            ReceiptDivider(color: theme.dividerColor),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Masuk: ${CurrencyFormatter.formatIdr(income, hidden: hideBalance)}',
-                    style: AppTheme.tabularNumber.copyWith(fontSize: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pemasukan', style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        CurrencyFormatter.formatIdr(income, hidden: hideBalance),
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.statusGreen,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
-                  child: Text(
-                    'Keluar: ${CurrencyFormatter.formatIdr(expense, hidden: hideBalance)}',
-                    style: AppTheme.tabularNumber.copyWith(fontSize: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pengeluaran', style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        CurrencyFormatter.formatIdr(expense, hidden: hideBalance),
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                if (adminFees > 0)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Biaya admin', style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          CurrencyFormatter.formatIdr(adminFees, hidden: hideBalance),
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
-            if (adminFees > 0) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Termasuk biaya admin transfer: ${CurrencyFormatter.formatIdr(adminFees, hidden: hideBalance)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _buildWeeklyBarChart(
+  /// Moment #2a: 7-day monochrome bar chart — today gets full ink, prior days sit quiet.
+  Widget _buildWeeklyBarCard(
     BuildContext context,
     List<Transaction> transactions,
   ) {
+    final theme = Theme.of(context);
     final now = DateTime.now();
     final days = List.generate(
       7,
@@ -388,68 +341,263 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
     final maxVal = totals.fold<int>(0, (prev, el) => el > prev ? el : prev);
     final dayFmt = DateFormat('E');
+    final todayColor = theme.colorScheme.primary;
+    final mutedBarColor = theme.colorScheme.onSurface.withValues(alpha: 0.18);
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
-        child: SizedBox(
-          height: 180,
-          child: BarChart(
-            BarChartData(
-              maxY: maxVal > 0 ? maxVal * 1.2 : 100000,
-              gridData: const FlGridData(show: false),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (val, meta) {
-                      final idx = val.toInt();
-                      if (idx < 0 || idx >= days.length) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          dayFmt.format(days[idx]),
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      );
-                    },
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Pengeluaran 7 hari terakhir', style: theme.textTheme.titleSmall),
+                Text(
+                  CurrencyFormatter.formatCompactIdr(
+                    totals.fold<int>(0, (a, b) => a + b),
+                  ),
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-              barGroups: [
-                for (var i = 0; i < 7; i++)
-                  BarChartGroupData(
-                    x: i,
-                    barRods: [
-                      BarChartRodData(
-                        toY: totals[i].toDouble(),
-                        width: 18,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ],
-                  ),
               ],
             ),
-          ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 184,
+              child: BarChart(
+                BarChartData(
+                  maxY: maxVal > 0 ? maxVal * 1.2 : 100000,
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    horizontalInterval: maxVal > 0 ? maxVal / 2 : 50000,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: theme.dividerColor,
+                      strokeWidth: 1,
+                    ),
+                  ),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (val, meta) {
+                          final idx = val.toInt();
+                          if (idx < 0 || idx >= days.length) {
+                            return const SizedBox.shrink();
+                          }
+                          final isToday = idx == 6;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              dayFmt.format(days[idx]),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight:
+                                    isToday ? FontWeight.w600 : FontWeight.w400,
+                                color: isToday
+                                    ? theme.colorScheme.onSurface
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  barGroups: [
+                    for (var i = 0; i < 7; i++)
+                      BarChartGroupData(
+                        x: i,
+                        barRods: [
+                          BarChartRodData(
+                            toY: totals[i].toDouble(),
+                            width: 22,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4),
+                            ),
+                            color: i == 6 ? todayColor : mutedBarColor,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Color _parseHexColor(String? hex, int fallbackIndex) {
-    const palette = <Color>[
-      Color(0xFF111111),
-      Color(0xFF404040),
-      Color(0xFF737373),
-      Color(0xFFA3A3A3),
-      Color(0xFF262626),
-      Color(0xFF525252),
-    ];
-    return palette[fallbackIndex % palette.length];
+  /// Moment #2b: Monochrome proportion strip + ranked category list (tap to inspect).
+  Widget _buildCategoryShareCard(
+    BuildContext context,
+    List<MapEntry<int, int>> entries,
+    int total,
+    Map<int, Category> categoryMap,
+    List<Transaction> filteredTx,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final shades = isDark
+        ? const [
+            Color(0xFFFAFAFA),
+            Color(0xFFD4D4D4),
+            Color(0xFFA3A3A3),
+            Color(0xFF737373),
+            Color(0xFF525252),
+          ]
+        : const [
+            Color(0xFF111111),
+            Color(0xFF404040),
+            Color(0xFF737373),
+            Color(0xFFA3A3A3),
+            Color(0xFFD4D4D4),
+          ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Proporsi kategori', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 16),
+            if (entries.isEmpty || total <= 0)
+              Text(
+                'Belum ada pengeluaran di siklus ini',
+                style: theme.textTheme.bodySmall,
+              )
+            else ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: SizedBox(
+                  height: 10,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < entries.length; i++)
+                        Expanded(
+                          flex: entries[i].value.clamp(1, total),
+                          child: Container(
+                            margin: EdgeInsets.only(right: i < entries.length - 1 ? 2 : 0),
+                            color: shades[i % shades.length],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (var i = 0; i < entries.length; i++)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    setState(() {
+                      _selectedCategoryId =
+                          _selectedCategoryId == entries[i].key ? null : entries[i].key;
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _selectedCategoryId == entries[i].key
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.06)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: shades[i % shades.length],
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            categoryMap[entries[i].key]?.name ?? 'Lainnya',
+                            style: theme.textTheme.bodyMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          '${((entries[i].value * 100) / total).round()}%',
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          CurrencyFormatter.formatIdr(
+                            entries[i].value,
+                            hidden: hideBalance,
+                          ),
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_selectedCategoryId != null && filteredTx.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ReceiptDivider(color: theme.dividerColor),
+                const SizedBox(height: 12),
+                for (final tx in filteredTx)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tx.title ?? 'Transaksi',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(
+                          CurrencyFormatter.formatIdr(-tx.amount, hidden: hideBalance),
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _runQa() async {
+    final q = _qaController.text.trim();
+    if (q.isEmpty) return;
+    final answer = await FinancialQaEngine(ref.read(appDatabaseProvider))
+        .answerQuestion(q);
+    if (mounted) {
+      setState(() => _qaAnswer = answer);
+    }
   }
 }

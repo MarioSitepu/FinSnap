@@ -1,183 +1,323 @@
 import 'package:flutter/material.dart';
 
-/// Visual design system for FinSnap — minimalist monochrome black & white ledger.
+/// Paper & Ink monochrome design system for FinSnap.
+/// Strict 4px spacing scale, weights 400–600 only, zero Material surface tints.
 final class AppTheme {
   AppTheme._();
 
-  static const Color primaryInk = Color(0xFF111111);
-  static const Color primaryCharcoal = Color(0xFF262626);
-  static const Color canvasLight = Color(0xFFFAFAFA);
-  static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color borderLight = Color(0xFFE5E5E5);
-  static const Color textPrimaryLight = Color(0xFF111111);
-  static const Color textMutedLight = Color(0xFF737373);
+  // Light ramp (thermal paper & carbon ink)
+  static const Color ink = Color(0xFF111111);
+  static const Color inkSecondary = Color(0xFF525252);
+  static const Color inkMuted = Color(0xFF8A8A8A);
+  static const Color paper = Color(0xFFF5F5F4);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color hairline = Color(0xFFE7E5E4);
+  static const Color subtleFill = Color(0xFFF0EFED);
 
-  static const Color canvasDark = Color(0xFF0A0A0A);
-  static const Color surfaceDark = Color(0xFF141414);
-  static const Color borderDark = Color(0xFF262626);
-  static const Color textPrimaryDark = Color(0xFFFAFAFA);
+  // Dark ramp (carbon graphite)
+  static const Color darkCanvas = Color(0xFF0C0C0C);
+  static const Color darkSurface = Color(0xFF161616);
+  static const Color darkHairline = Color(0xFF262626);
+  static const Color darkInk = Color(0xFFFAFAFA);
+  static const Color darkSecondary = Color(0xFFA3A3A3);
+  static const Color darkMuted = Color(0xFF737373);
 
-  // Semantic budget health & cashflow accents (PRD F-402)
-  static const Color statusGreen = Color(0xFF16A34A);
-  static const Color statusYellow = Color(0xFFD97706);
-  static const Color statusRed = Color(0xFFDC2626);
+  // Semantic accents (used strictly for PRD F-402 budget health & cashflow sign)
+  static const Color statusGreen = Color(0xFF15803D);
+  static const Color statusYellow = Color(0xFFB45309);
+  static const Color statusRed = Color(0xFFB91C1C);
 
   static const TextStyle tabularNumber = TextStyle(
     fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
   );
 
   static ThemeData light() {
-    const colorScheme = ColorScheme.light(
-      primary: primaryInk,
+    const scheme = ColorScheme.light(
+      primary: ink,
       onPrimary: Colors.white,
-      secondary: primaryCharcoal,
+      secondary: Color(0xFF262626),
       onSecondary: Colors.white,
-      surface: surfaceLight,
-      onSurface: textPrimaryLight,
-      onSurfaceVariant: textMutedLight,
-      outline: borderLight,
+      surface: surface,
+      onSurface: ink,
+      onSurfaceVariant: inkSecondary,
+      outline: hairline,
       error: statusRed,
     );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: canvasLight,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: paper,
+      dividerColor: hairline,
+      textTheme: _textTheme(ink, inkSecondary),
       appBarTheme: const AppBarTheme(
-        backgroundColor: canvasLight,
-        foregroundColor: textPrimaryLight,
+        backgroundColor: paper,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: surfaceLight,
+        color: surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: borderLight),
+          side: const BorderSide(color: hairline),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: hairline),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceLight,
+        fillColor: surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: hairline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: borderLight),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: hairline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primaryInk, width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ink, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primaryInk,
+          backgroundColor: ink,
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          elevation: 0,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primaryInk,
-          side: const BorderSide(color: borderLight),
+          foregroundColor: ink,
+          backgroundColor: surface,
+          side: const BorderSide(color: hairline),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: primaryInk,
-        foregroundColor: Colors.white,
-        elevation: 1,
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: ink,
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: subtleFill,
+        selectedColor: ink,
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: ink),
+        secondaryLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white),
+        side: const BorderSide(color: hairline),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) return primaryInk;
-            return surfaceLight;
+            if (states.contains(WidgetState.selected)) return ink;
+            return surface;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) return Colors.white;
-            return primaryInk;
+            return ink;
           }),
-          side: WidgetStateProperty.all(const BorderSide(color: borderLight)),
+          side: WidgetStateProperty.all(const BorderSide(color: hairline)),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          textStyle: WidgetStateProperty.all(
+            const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaceLight,
-        indicatorColor: primaryInk.withValues(alpha: 0.1),
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: subtleFill,
+        height: 64,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            color: active ? ink : inkMuted,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final active = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 20,
+            color: active ? ink : inkMuted,
+          );
+        }),
       ),
     );
   }
 
   static ThemeData dark() {
-    const colorScheme = ColorScheme.dark(
-      primary: textPrimaryDark,
-      onPrimary: primaryInk,
+    const scheme = ColorScheme.dark(
+      primary: darkInk,
+      onPrimary: ink,
       secondary: Color(0xFFD4D4D4),
-      onSecondary: primaryInk,
-      surface: surfaceDark,
-      onSurface: textPrimaryDark,
-      onSurfaceVariant: Color(0xFFA3A3A3),
-      outline: borderDark,
+      onSecondary: ink,
+      surface: darkSurface,
+      onSurface: darkInk,
+      onSurfaceVariant: darkSecondary,
+      outline: darkHairline,
       error: Color(0xFFF87171),
     );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: canvasDark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: darkCanvas,
+      dividerColor: darkHairline,
+      textTheme: _textTheme(darkInk, darkSecondary),
       appBarTheme: const AppBarTheme(
-        backgroundColor: canvasDark,
-        foregroundColor: textPrimaryDark,
+        backgroundColor: darkCanvas,
+        foregroundColor: darkInk,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: surfaceDark,
+        color: darkSurface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: borderDark),
+          side: const BorderSide(color: darkHairline),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: darkHairline),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: darkSurface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: darkHairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: darkHairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: darkInk, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: textPrimaryDark,
-          foregroundColor: primaryInk,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          backgroundColor: darkInk,
+          foregroundColor: ink,
+          elevation: 0,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: darkInk,
+          backgroundColor: darkSurface,
+          side: const BorderSide(color: darkHairline),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return darkInk;
+            return darkSurface;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return ink;
+            return darkInk;
+          }),
+          side: WidgetStateProperty.all(const BorderSide(color: darkHairline)),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: textPrimaryDark,
-        foregroundColor: primaryInk,
-        elevation: 1,
-      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaceDark,
-        indicatorColor: Colors.white.withValues(alpha: 0.12),
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+        backgroundColor: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: Colors.white.withValues(alpha: 0.1),
+        height: 64,
+      ),
+    );
+  }
+
+  static TextTheme _textTheme(Color primary, Color secondary) {
+    return TextTheme(
+      headlineMedium: TextStyle(
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.6,
+        color: primary,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        color: primary,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        color: primary,
+      ),
+      titleSmall: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: primary,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: primary,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        color: secondary,
       ),
     );
   }

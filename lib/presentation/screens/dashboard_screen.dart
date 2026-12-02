@@ -3,8 +3,10 @@ import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
+import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
+import 'package:finance_app/presentation/widgets/receipt_divider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -25,6 +27,7 @@ class DashboardScreen extends ConsumerWidget {
     final hideBalance = ref.watch(hideBalanceProvider);
     final cashflow = ref.watch(cycleCashflowProvider);
     final cycle = ref.watch(currentCycleProvider);
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
     final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
     final allCategories = ref.watch(allCategoriesProvider).valueOrNull ?? categories;
     final allAccounts = ref.watch(allAccountsProvider).valueOrNull ?? const [];
@@ -43,29 +46,46 @@ class DashboardScreen extends ConsumerWidget {
         .toList();
 
     final dateFmt = DateFormat('d MMM');
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
+        titleSpacing: isWide ? 32 : 20,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'FinSnap',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-            ),
             Text(
-              'Siklus ${dateFmt.format(cycle.start)} – ${dateFmt.format(cycle.end)}',
+              'FinSnap',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${dateFmt.format(cycle.start)} – ${dateFmt.format(cycle.end)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
         actions: [
+          if (!isWide)
+            IconButton(
+              tooltip: isDark ? 'Mode terang' : 'Mode gelap',
+              icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                size: 18,
+              ),
+              onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+            ),
           IconButton(
-            tooltip: hideBalance ? 'Tampilkan Saldo' : 'Sembunyikan Saldo',
+            tooltip: hideBalance ? 'Tampilkan saldo' : 'Sembunyikan saldo',
             icon: Icon(
               hideBalance
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
+              size: 18,
             ),
             onPressed: () async {
               await ref.read(hideBalanceProvider.notifier).toggle();
@@ -73,194 +93,302 @@ class DashboardScreen extends ConsumerWidget {
               if (hook != null) await hook();
             },
           ),
+          SizedBox(width: isWide ? 24 : 8),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          _buildHeroCard(context, safeToSpend, operationalBalance, hideBalance),
-          if (burnRate.hasAlerts) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.statusYellow.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.statusYellow),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.local_fire_department_outlined,
-                    color: AppTheme.statusYellow,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 32),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildAllowanceCard(
+                              context,
+                              safeToSpend,
+                              burnRate,
+                              operationalBalance,
+                              hideBalance,
+                              isDark,
+                            ),
+                            if (burnRate.hasAlerts) ...[
+                              const SizedBox(height: 12),
+                              _buildBurnRateNotice(context, burnRate),
+                            ],
+                            const SizedBox(height: 16),
+                            _buildCashflowSummaryCard(context, cashflow, hideBalance),
+                            if (variableCategories.isNotEmpty) ...[
+                              const SizedBox(height: 24),
+                              _buildBudgetSection(
+                                context,
+                                variableCategories,
+                                cashflow,
+                                hideBalance,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 7,
+                        child: _buildLedgerSection(
+                          context,
+                          ref,
+                          transactions,
+                          accountMap,
+                          categoryMap,
+                          hideBalance,
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildAllowanceCard(
+                        context,
+                        safeToSpend,
+                        burnRate,
+                        operationalBalance,
+                        hideBalance,
+                        isDark,
+                      ),
+                      if (burnRate.hasAlerts) ...[
+                        const SizedBox(height: 12),
+                        _buildBurnRateNotice(context, burnRate),
+                      ],
+                      const SizedBox(height: 16),
+                      _buildCashflowSummaryCard(context, cashflow, hideBalance),
+                      if (variableCategories.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        _buildBudgetSection(
+                          context,
+                          variableCategories,
+                          cashflow,
+                          hideBalance,
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      _buildLedgerSection(
+                        context,
+                        ref,
+                        transactions,
+                        accountMap,
+                        categoryMap,
+                        hideBalance,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      burnRate.buildOfflineAdvice(),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          _buildQuickActionRow(context),
-          const SizedBox(height: 16),
-          _buildCashflowStrip(context, cashflow, hideBalance),
-          if (variableCategories.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text(
-              'Anggaran Harian (Variable)',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            for (final cat in variableCategories)
-              _buildBudgetBar(
-                context,
-                cat,
-                cashflow.expenseByCategory[cat.id] ?? 0,
-                hideBalance,
-              ),
-          ],
-          const SizedBox(height: 20),
-          Text(
-            'Transaksi Siklus Ini',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
-          if (transactions.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'Belum ada transaksi di siklus ini. Tekan + Catat untuk mulai mencatat dalam < 5 detik.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          else
-            for (final tx in transactions)
-              _buildTransactionTile(
-                context,
-                ref,
-                tx,
-                accountMap[tx.accountId],
-                tx.toAccountId != null ? accountMap[tx.toAccountId!] : null,
-                tx.categoryId != null ? categoryMap[tx.categoryId!] : null,
-                hideBalance,
-              ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeroCard(
+  /// Moment #1: Tactile Carbon-Ink Allowance Pocket Card with receipt hairline.
+  Widget _buildAllowanceCard(
     BuildContext context,
     DailySafeToSpendResult safeToSpend,
+    BurnRateReport burnRate,
     int operationalBalance,
     bool hideBalance,
+    bool isDark,
   ) {
     final isOverbudget = safeToSpend.mode == DailyAllowanceMode.overbudget;
-    final bgColor = isOverbudget ? AppTheme.statusRed : AppTheme.primaryInk;
+    final cardBg = isOverbudget
+        ? AppTheme.statusRed
+        : (isDark ? AppTheme.darkInk : AppTheme.ink);
+    final fgPrimary = isOverbudget
+        ? Colors.white
+        : (isDark ? AppTheme.ink : Colors.white);
+    final fgMuted = fgPrimary.withValues(alpha: 0.65);
+    final progress = burnRate.totalCycleDays > 0
+        ? (burnRate.elapsedDays / burnRate.totalCycleDays).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Jatah Aman Hari Ini',
                 style: TextStyle(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w600,
+                  color: fgMuted,
                   fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Sisa ${safeToSpend.remainingDays} hari',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                'Sisa ${safeToSpend.remainingDays} hari',
+                style: AppTheme.tabularNumber.copyWith(
+                  color: fgMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             CurrencyFormatter.formatIdr(
               safeToSpend.displayAmount,
               hidden: hideBalance,
             ),
             style: AppTheme.tabularNumber.copyWith(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
+              color: fgPrimary,
+              fontSize: 34,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.8,
+              height: 1.15,
             ),
           ),
-          if (isOverbudget) ...[
-            const SizedBox(height: 6),
+          const SizedBox(height: 12),
+          if (isOverbudget)
             Text(
-              'Overbudget ${CurrencyFormatter.formatIdr(safeToSpend.deficitAmount, hidden: hideBalance)}',
-              style: const TextStyle(
-                color: Colors.white,
+              'Melebihi anggaran ${CurrencyFormatter.formatIdr(safeToSpend.deficitAmount, hidden: hideBalance)}',
+              style: TextStyle(
+                color: fgPrimary,
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
-            ),
-          ] else if (safeToSpend.mode == DailyAllowanceMode.operationalFallback) ...[
-            const SizedBox(height: 6),
+            )
+          else if (safeToSpend.mode == DailyAllowanceMode.operationalFallback)
             InkWell(
               onTap: onOpenBudgetSettings,
-              child: const Text(
-                'Estimasi dari Saldo Operasional • Ketuk untuk Atur Anggaran →',
+              child: Text(
+                'Estimasi saldo operasional · Atur anggaran →',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: fgMuted,
                   fontSize: 12,
                   decoration: TextDecoration.underline,
-                  decorationColor: Colors.white,
+                  decorationColor: fgMuted,
                 ),
               ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 3,
+                    color: fgPrimary,
+                    backgroundColor: fgPrimary.withValues(alpha: 0.16),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Hari ke-${burnRate.elapsedDays} dari ${burnRate.totalCycleDays} dalam siklus',
+                  style: TextStyle(color: fgMuted, fontSize: 11),
+                ),
+              ],
             ),
-          ],
+          const SizedBox(height: 20),
+          ReceiptDivider(color: fgPrimary.withValues(alpha: 0.22)),
           const SizedBox(height: 16),
-          Divider(color: Colors.white.withValues(alpha: 0.2), height: 1),
-          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Saldo Operasional Aktif',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+              Text(
+                'Saldo operasional',
+                style: TextStyle(color: fgMuted, fontSize: 13),
               ),
               Text(
                 CurrencyFormatter.formatIdr(operationalBalance, hidden: hideBalance),
                 style: AppTheme.tabularNumber.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  color: fgPrimary,
                   fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SizedBox(
+                  height: 40,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: fgPrimary,
+                      foregroundColor: cardBg,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => showQuickEntrySheet(
+                      context,
+                      initialMode: QuickEntryMode.manual,
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Catat'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 40,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: fgPrimary,
+                      side: BorderSide(color: fgPrimary.withValues(alpha: 0.24)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => showQuickEntrySheet(
+                      context,
+                      initialMode: QuickEntryMode.ai,
+                    ),
+                    child: const Text('AI Teks'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 40,
+                width: 44,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: fgPrimary,
+                    side: BorderSide(color: fgPrimary.withValues(alpha: 0.24)),
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: () => showQuickEntrySheet(
+                    context,
+                    initialMode: QuickEntryMode.ocr,
+                  ),
+                  child: const Icon(Icons.qr_code_scanner_outlined, size: 18),
                 ),
               ),
             ],
@@ -270,83 +398,126 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildQuickActionRow(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: () => showQuickEntrySheet(context, initialMode: QuickEntryMode.manual),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Catat'),
+  Widget _buildBurnRateNotice(BuildContext context, BurnRateReport burnRate) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.statusYellow.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.trending_up_outlined,
+              size: 16,
+              color: AppTheme.statusYellow,
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => showQuickEntrySheet(context, initialMode: QuickEntryMode.ai),
-            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-            label: const Text('AI Teks'),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              burnRate.buildOfflineAdvice(),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                height: 1.4,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () => showQuickEntrySheet(context, initialMode: QuickEntryMode.ocr),
-            icon: const Icon(Icons.qr_code_scanner, size: 18),
-            label: const Text('Struk'),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildCashflowStrip(
+  Widget _buildCashflowSummaryCard(
     BuildContext context,
     CycleCashflowSummary summary,
     bool hideBalance,
   ) {
-    return Row(
-      children: [
-        Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Pemasukan', style: Theme.of(context).textTheme.bodySmall),
+                  Text('Pemasukan', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 4),
                   Text(
-                    CurrencyFormatter.formatIdr(summary.totalIncome, hidden: hideBalance),
+                    CurrencyFormatter.formatIdr(
+                      summary.totalIncome,
+                      hidden: hideBalance,
+                    ),
                     style: AppTheme.tabularNumber.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                       color: AppTheme.statusGreen,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
+            Container(width: 1, height: 32, color: theme.dividerColor),
+            const SizedBox(width: 20),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Pengeluaran', style: Theme.of(context).textTheme.bodySmall),
+                  Text('Pengeluaran', style: theme.textTheme.bodySmall),
                   const SizedBox(height: 4),
                   Text(
-                    CurrencyFormatter.formatIdr(summary.totalExpense, hidden: hideBalance),
+                    CurrencyFormatter.formatIdr(
+                      summary.totalExpense,
+                      hidden: hideBalance,
+                    ),
                     style: AppTheme.tabularNumber.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.statusRed,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBudgetSection(
+    BuildContext context,
+    List<Category> variableCategories,
+    CycleCashflowSummary cashflow,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Anggaran harian', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                for (var i = 0; i < variableCategories.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  _buildBudgetRow(
+                    context,
+                    variableCategories[i],
+                    cashflow.expenseByCategory[variableCategories[i].id] ?? 0,
+                    hideBalance,
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -354,7 +525,7 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildBudgetBar(
+  Widget _buildBudgetRow(
     BuildContext context,
     Category category,
     int spent,
@@ -369,41 +540,115 @@ class DashboardScreen extends ConsumerWidget {
       BudgetHealth.red => AppTheme.statusRed,
     };
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(category.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(
-                  '${CurrencyFormatter.formatIdr(spent, hidden: hideBalance)} / '
-                  '${CurrencyFormatter.formatIdr(limit, hidden: hideBalance)}',
-                  style: AppTheme.tabularNumber.copyWith(fontSize: 12),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 7,
-                color: barColor,
-                backgroundColor: barColor.withValues(alpha: 0.14),
+            Text(category.name, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              '${CurrencyFormatter.formatIdr(spent, hidden: hideBalance)} / '
+              '${CurrencyFormatter.formatIdr(limit, hidden: hideBalance)}',
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 4,
+            color: barColor,
+            backgroundColor: Theme.of(context).dividerColor,
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildTransactionTile(
+  Widget _buildLedgerSection(
+    BuildContext context,
+    WidgetRef ref,
+    List<Transaction> transactions,
+    Map<int, Account> accountMap,
+    Map<int, Category> categoryMap,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Riwayat siklus ini', style: theme.textTheme.titleSmall),
+            Text(
+              '${transactions.length} catatan',
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (transactions.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: Column(
+                children: [
+                  Text(
+                    'Belum ada catatan transaksi',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Gunakan tombol Catat atau AI Teks untuk menambahkan transaksi pertama',
+                    style: theme.textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < transactions.length; i++) ...[
+                  if (i > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: ReceiptDivider(color: theme.dividerColor),
+                    ),
+                  _buildLedgerRow(
+                    context,
+                    ref,
+                    transactions[i],
+                    accountMap[transactions[i].accountId],
+                    transactions[i].toAccountId != null
+                        ? accountMap[transactions[i].toAccountId!]
+                        : null,
+                    transactions[i].categoryId != null
+                        ? categoryMap[transactions[i].categoryId!]
+                        : null,
+                    hideBalance,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildLedgerRow(
     BuildContext context,
     WidgetRef ref,
     Transaction tx,
@@ -412,47 +657,73 @@ class DashboardScreen extends ConsumerWidget {
     Category? category,
     bool hideBalance,
   ) {
+    final theme = Theme.of(context);
     final isExpense = tx.type == TransactionType.expense;
     final isIncome = tx.type == TransactionType.income ||
         tx.type == TransactionType.receivableSettlement;
-    final amountColor = isExpense
-        ? AppTheme.statusRed
-        : (isIncome ? AppTheme.statusGreen : Theme.of(context).colorScheme.onSurface);
+    final amountColor = isIncome
+        ? AppTheme.statusGreen
+        : (isExpense ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant);
 
-    final subtitleParts = <String>[
+    final metaParts = <String>[
       if (source != null) source.name,
       if (tx.type == TransactionType.transfer && dest != null) '→ ${dest.name}',
       if (category != null) category.name,
       if (tx.isReceivable)
         tx.isSettled
-            ? 'Piutang Lunas (${tx.counterpartyName ?? ''})'
-            : 'Piutang (${tx.counterpartyName ?? 'Belum lunas'})',
+            ? 'Piutang lunas'
+            : 'Piutang · ${tx.counterpartyName ?? 'belum lunas'}',
       if (tx.adminFee > 0) 'Admin ${CurrencyFormatter.formatIdr(tx.adminFee)}',
     ];
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: tx.type == TransactionType.receivableSettlement ||
-                tx.type == TransactionType.adjustment
-            ? null
-            : () => showQuickEntrySheet(context, existingTransaction: tx),
-        onLongPress: () => _confirmDelete(context, ref, tx),
-        title: Text(
-          tx.title?.isNotEmpty == true ? tx.title! : (category?.name ?? tx.type.name),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Text(subtitleParts.join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Text(
-          CurrencyFormatter.formatIdr(
-            isExpense ? -tx.amount : tx.amount,
-            showSign: isIncome,
-            hidden: hideBalance,
-          ),
-          style: AppTheme.tabularNumber.copyWith(
-            fontWeight: FontWeight.w700,
-            color: amountColor,
-          ),
+    return InkWell(
+      onTap: tx.type == TransactionType.receivableSettlement ||
+              tx.type == TransactionType.adjustment
+          ? null
+          : () => showQuickEntrySheet(context, existingTransaction: tx),
+      onLongPress: () => _confirmDelete(context, ref, tx),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title?.isNotEmpty == true
+                        ? tx.title!
+                        : (category?.name ?? tx.type.name),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    metaParts.join(' · '),
+                    style: theme.textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Text(
+              CurrencyFormatter.formatIdr(
+                isExpense ? -tx.amount : tx.amount,
+                showSign: isIncome,
+                hidden: hideBalance,
+              ),
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: amountColor,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -466,9 +737,9 @@ class DashboardScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Transaksi?'),
+        title: const Text('Hapus transaksi?'),
         content: Text(
-          'Saldo dompet akan dikembalikan otomatis sesuai transaksi "${tx.title ?? tx.type.name}".',
+          'Saldo dompet akan dikembalikan otomatis sesuai catatan "${tx.title ?? tx.type.name}"',
         ),
         actions: [
           TextButton(

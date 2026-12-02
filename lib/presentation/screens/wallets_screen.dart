@@ -20,20 +20,35 @@ class WalletsScreen extends ConsumerWidget {
     final operationalAccounts = accounts.where((a) => a.isOperational).toList();
     final savingsAccounts = accounts.where((a) => !a.isOperational).toList();
 
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dompet & Piutang', style: TextStyle(fontWeight: FontWeight.w800)),
+        toolbarHeight: 64,
+        titleSpacing: isWide ? 32 : 20,
+        title: Text(
+          'Dompet & piutang',
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Tambah Dompet',
-            icon: const Icon(Icons.add_card_outlined),
+          TextButton.icon(
             onPressed: () => _showAddWalletDialog(context, ref),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Dompet'),
           ),
+          SizedBox(width: isWide ? 24 : 8),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 40),
+            children: [
           _sectionHeader(
             context,
             'Saldo Operasional',
@@ -76,7 +91,9 @@ class WalletsScreen extends ConsumerWidget {
           else
             for (final rec in receivables)
               _buildReceivableCard(context, ref, rec, accounts, hideBalance),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

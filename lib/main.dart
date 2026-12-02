@@ -110,10 +110,12 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
 
   @override
   Widget build(BuildContext context) {
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp(
       navigatorKey: _navigatorKey,
       title: 'FinSnap',
       debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       home: _initialized

@@ -8,12 +8,14 @@ import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/domain/budget/payday_cycle.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String kPrefPaydayStartDay = 'finsnap_payday_start_day';
 const String kPrefHideBalance = 'finsnap_hide_balance';
+const String kPrefDarkMode = 'finsnap_dark_mode';
 const String kSecureGeminiApiKey = 'finsnap_gemini_api_key';
 const String kSecureGeminiProxyUrl = 'finsnap_gemini_proxy_url';
 
@@ -123,6 +125,28 @@ class HideBalanceNotifier extends StateNotifier<bool> {
 
 final hideBalanceProvider = StateNotifierProvider<HideBalanceNotifier, bool>(
   (ref) => HideBalanceNotifier(),
+);
+
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  ThemeModeNotifier() : super(ThemeMode.light) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isDark = prefs.getBool(kPrefDarkMode) ?? false;
+    state = isDark ? ThemeMode.dark : ThemeMode.light;
+  }
+
+  Future<void> toggle() async {
+    state = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPrefDarkMode, state == ThemeMode.dark);
+  }
+}
+
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
+  (ref) => ThemeModeNotifier(),
 );
 
 final activeAccountsProvider = StreamProvider<List<Account>>((ref) {
