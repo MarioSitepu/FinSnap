@@ -3,6 +3,7 @@ import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -82,10 +83,25 @@ class WalletsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           if (receivables.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('Tidak ada talangan yang belum dilunasi.'),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: Column(
+                  children: [
+                    const SplitBillSettledIllustration(size: 84),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Tidak ada talangan aktif',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Semua catatan piutang dan split bill sudah lunas',
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             )
           else
@@ -126,42 +142,89 @@ class WalletsScreen extends ConsumerWidget {
     Account account,
     bool hideBalance,
   ) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-          child: Icon(
-            switch (account.type) {
-              AccountType.cash => Icons.payments_outlined,
-              AccountType.bank => Icons.account_balance_outlined,
-              AccountType.ewallet => Icons.phone_android_outlined,
-              AccountType.savings => Icons.savings_outlined,
-            },
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        title: Text(account.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(account.type.name.toUpperCase()),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final useInvertedCard = account.isOperational;
+    final cardBg = useInvertedCard
+        ? (isDark ? AppTheme.darkInk : AppTheme.ink)
+        : theme.colorScheme.surface;
+    final fg = useInvertedCard
+        ? (isDark ? AppTheme.ink : Colors.white)
+        : theme.colorScheme.onSurface;
+    final fgMuted = fg.withValues(alpha: 0.62);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cardBg,
+        gradient: useInvertedCard
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [Color(0xFFFAFAFA), Color(0xFFE5E5E5)]
+                    : const [Color(0xFF1C1C1C), Color(0xFF0E0E0E)],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(16),
+        border: useInvertedCard ? null : Border.all(color: theme.dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 12, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              CurrencyFormatter.formatIdr(account.currentBalance, hidden: hideBalance),
-              style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w700),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (action) async {
-                if (action == 'adjust') {
-                  await _showAdjustBalanceDialog(context, ref, account);
-                } else if (action == 'archive') {
-                  await _confirmArchiveAccount(context, ref, account);
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'adjust', child: Text('Sesuaikan Saldo')),
-                PopupMenuItem(value: 'archive', child: Text('Arsipkan Dompet')),
+            Row(
+              children: [
+                WalletCardEmblem(kind: account.type.name, color: fg),
+                const SizedBox(width: 12),
+                Text(
+                  account.type.name.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.6,
+                    color: fgMuted,
+                  ),
+                ),
+                const Spacer(),
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.more_horiz, color: fgMuted, size: 20),
+                  onSelected: (action) async {
+                    if (action == 'adjust') {
+                      await _showAdjustBalanceDialog(context, ref, account);
+                    } else if (action == 'archive') {
+                      await _confirmArchiveAccount(context, ref, account);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'adjust', child: Text('Sesuaikan saldo')),
+                    PopupMenuItem(value: 'archive', child: Text('Arsipkan dompet')),
+                  ],
+                ),
               ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              account.name,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: fgMuted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              CurrencyFormatter.formatIdr(
+                account.currentBalance,
+                hidden: hideBalance,
+              ),
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.4,
+                color: fg,
+              ),
             ),
           ],
         ),

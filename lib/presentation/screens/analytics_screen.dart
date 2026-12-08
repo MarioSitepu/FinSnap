@@ -4,6 +4,7 @@ import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/domain/ai/financial_qa_engine.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:finance_app/presentation/widgets/receipt_divider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -473,9 +474,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             Text('Proporsi kategori', style: theme.textTheme.titleSmall),
             const SizedBox(height: 16),
             if (entries.isEmpty || total <= 0)
-              Text(
-                'Belum ada pengeluaran di siklus ini',
-                style: theme.textTheme.bodySmall,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Column(
+                    children: [
+                      const ChartDraftIllustration(size: 88),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Belum ada pengeluaran di siklus ini',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
               )
             else ...[
               ClipRRect(

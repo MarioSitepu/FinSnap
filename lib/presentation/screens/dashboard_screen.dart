@@ -5,6 +5,7 @@ import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:finance_app/presentation/widgets/receipt_divider.dart';
 import 'package:flutter/material.dart';
@@ -215,183 +216,241 @@ class DashboardScreen extends ConsumerWidget {
         ? (burnRate.elapsedDays / burnRate.totalCycleDays).clamp(0.0, 1.0)
         : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final canvasBg = Theme.of(context).scaffoldBackgroundColor;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
         children: [
-          Row(
-            children: [
-              Text(
-                'Jatah Aman Hari Ini',
-                style: TextStyle(
-                  color: fgMuted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'Sisa ${safeToSpend.remainingDays} hari',
-                style: AppTheme.tabularNumber.copyWith(
-                  color: fgMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            CurrencyFormatter.formatIdr(
-              safeToSpend.displayAmount,
-              hidden: hideBalance,
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: cardBg,
+              gradient: isOverbudget
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: isDark
+                          ? const [Color(0xFFFAFAFA), Color(0xFFEAEAEA)]
+                          : const [Color(0xFF1A1A1A), Color(0xFF0D0D0D)],
+                    ),
             ),
-            style: AppTheme.tabularNumber.copyWith(
-              color: fgPrimary,
-              fontSize: 34,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.8,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (isOverbudget)
-            Text(
-              'Melebihi anggaran ${CurrencyFormatter.formatIdr(safeToSpend.deficitAmount, hidden: hideBalance)}',
-              style: TextStyle(
-                color: fgPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            )
-          else if (safeToSpend.mode == DailyAllowanceMode.operationalFallback)
-            InkWell(
-              onTap: onOpenBudgetSettings,
-              child: Text(
-                'Estimasi saldo operasional · Atur anggaran →',
-                style: TextStyle(
-                  color: fgMuted,
-                  fontSize: 12,
-                  decoration: TextDecoration.underline,
-                  decorationColor: fgMuted,
-                ),
-              ),
-            )
-          else
-            Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 3,
+                Row(
+                  children: [
+                    Text(
+                      'Jatah Aman Hari Ini',
+                      style: TextStyle(
+                        color: fgMuted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Sisa ${safeToSpend.remainingDays} hari',
+                      style: AppTheme.tabularNumber.copyWith(
+                        color: fgMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  CurrencyFormatter.formatIdr(
+                    safeToSpend.displayAmount,
+                    hidden: hideBalance,
+                  ),
+                  style: AppTheme.tabularNumber.copyWith(
                     color: fgPrimary,
-                    backgroundColor: fgPrimary.withValues(alpha: 0.16),
+                    fontSize: 34,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.8,
+                    height: 1.15,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Hari ke-${burnRate.elapsedDays} dari ${burnRate.totalCycleDays} dalam siklus',
-                  style: TextStyle(color: fgMuted, fontSize: 11),
+                const SizedBox(height: 12),
+                if (isOverbudget)
+                  Text(
+                    'Melebihi anggaran ${CurrencyFormatter.formatIdr(safeToSpend.deficitAmount, hidden: hideBalance)}',
+                    style: TextStyle(
+                      color: fgPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  )
+                else if (safeToSpend.mode == DailyAllowanceMode.operationalFallback)
+                  InkWell(
+                    onTap: onOpenBudgetSettings,
+                    child: Text(
+                      'Estimasi saldo operasional · Atur anggaran →',
+                      style: TextStyle(
+                        color: fgMuted,
+                        fontSize: 12,
+                        decoration: TextDecoration.underline,
+                        decorationColor: fgMuted,
+                      ),
+                    ),
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 3,
+                          color: fgPrimary,
+                          backgroundColor: fgPrimary.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Hari ke-${burnRate.elapsedDays} dari ${burnRate.totalCycleDays} dalam siklus',
+                        style: TextStyle(color: fgMuted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 20),
+                // Receipt-stub dashed tear line with subtle side punch notches
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    ReceiptDivider(color: fgPrimary.withValues(alpha: 0.24)),
+                    Positioned(
+                      left: -32,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: canvasBg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -32,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: canvasBg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Saldo operasional',
+                      style: TextStyle(color: fgMuted, fontSize: 13),
+                    ),
+                    Text(
+                      CurrencyFormatter.formatIdr(
+                        operationalBalance,
+                        hidden: hideBalance,
+                      ),
+                      style: AppTheme.tabularNumber.copyWith(
+                        color: fgPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: SizedBox(
+                        height: 40,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: fgPrimary,
+                            foregroundColor: cardBg,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: () => showQuickEntrySheet(
+                            context,
+                            initialMode: QuickEntryMode.manual,
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Catat'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 40,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: fgPrimary,
+                            side: BorderSide(
+                              color: fgPrimary.withValues(alpha: 0.24),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: () => showQuickEntrySheet(
+                            context,
+                            initialMode: QuickEntryMode.ai,
+                          ),
+                          child: const Text('AI Teks'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 40,
+                      width: 44,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: fgPrimary,
+                          side: BorderSide(
+                            color: fgPrimary.withValues(alpha: 0.24),
+                          ),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => showQuickEntrySheet(
+                          context,
+                          initialMode: QuickEntryMode.ocr,
+                        ),
+                        child: const Icon(Icons.qr_code_scanner_outlined, size: 18),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          const SizedBox(height: 20),
-          ReceiptDivider(color: fgPrimary.withValues(alpha: 0.22)),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Saldo operasional',
-                style: TextStyle(color: fgMuted, fontSize: 13),
-              ),
-              Text(
-                CurrencyFormatter.formatIdr(operationalBalance, hidden: hideBalance),
-                style: AppTheme.tabularNumber.copyWith(
-                  color: fgPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: SizedBox(
-                  height: 40,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: fgPrimary,
-                      foregroundColor: cardBg,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () => showQuickEntrySheet(
-                      context,
-                      initialMode: QuickEntryMode.manual,
-                    ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Catat'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 40,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      foregroundColor: fgPrimary,
-                      side: BorderSide(color: fgPrimary.withValues(alpha: 0.24)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () => showQuickEntrySheet(
-                      context,
-                      initialMode: QuickEntryMode.ai,
-                    ),
-                    child: const Text('AI Teks'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 40,
-                width: 44,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: fgPrimary,
-                    side: BorderSide(color: fgPrimary.withValues(alpha: 0.24)),
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () => showQuickEntrySheet(
-                    context,
-                    initialMode: QuickEntryMode.ocr,
-                  ),
-                  child: const Icon(Icons.qr_code_scanner_outlined, size: 18),
-                ),
-              ),
-            ],
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LedgerCardBackdrop(inkColor: fgPrimary),
+            ),
           ),
         ],
       ),
@@ -603,13 +662,15 @@ class DashboardScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: Column(
                 children: [
+                  const ReceiptSnapIllustration(size: 112),
+                  const SizedBox(height: 16),
                   Text(
                     'Belum ada catatan transaksi',
                     style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Gunakan tombol Catat atau AI Teks untuk menambahkan transaksi pertama',
+                    'Ketuk Catat, AI Teks, atau scan struk QRIS untuk mulai mencatat dalam 5 detik',
                     style: theme.textTheme.bodySmall,
                     textAlign: TextAlign.center,
                   ),
@@ -686,6 +747,20 @@ class DashboardScreen extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                _iconForTransaction(tx, category),
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,6 +802,26 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  IconData _iconForTransaction(Transaction tx, Category? category) {
+    if (tx.type == TransactionType.transfer) return Icons.swap_horiz_outlined;
+    if (tx.type == TransactionType.receivableSettlement) {
+      return Icons.task_alt_outlined;
+    }
+    if (tx.type == TransactionType.adjustment) return Icons.tune_outlined;
+    if (tx.isReceivable) return Icons.handshake_outlined;
+    return switch (category?.iconCode) {
+      'restaurant' => Icons.restaurant_outlined,
+      'directions_car' => Icons.directions_car_outlined,
+      'home' => Icons.home_outlined,
+      'shopping_bag' => Icons.shopping_bag_outlined,
+      'movie' => Icons.movie_outlined,
+      'account_balance_wallet' => Icons.south_west_outlined,
+      _ => tx.type == TransactionType.income
+          ? Icons.south_west_outlined
+          : Icons.receipt_long_outlined,
+    };
   }
 
   Future<void> _confirmDelete(
