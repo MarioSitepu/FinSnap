@@ -11,8 +11,10 @@ typedef ProxyUrlLoader = Future<String?> Function();
 /// Hybrid AI parser (`F-201`, `F-202`, `F-203`).
 ///
 /// Sends ONLY extracted raw text (never receipt images), active account/category
-/// names, and current local ISO-8601 timestamp to Gemini Flash (either via a
-/// configured backend proxy URL or BYOK API key from `flutter_secure_storage`).
+/// names, and current local ISO-8601 timestamp to Gemini Flash or Groq
+/// (`openai/gpt-oss-20b`, auto-detected via `gsk_` API key prefix) via
+/// either a configured backend proxy URL or BYOK API key from
+/// `flutter_secure_storage`.
 /// Automatically falls back to [OfflineFallbackParser] on offline state,
 /// timeout (> 4s), missing credentials, or malformed response.
 class GeminiParserService {
@@ -21,6 +23,7 @@ class GeminiParserService {
     required this.apiKeyLoader,
     this.proxyUrlLoader,
     this.model = 'gemini-2.0-flash',
+    this.groqModel = 'openai/gpt-oss-20b',
     this.timeout = const Duration(seconds: 4),
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
@@ -30,6 +33,7 @@ class GeminiParserService {
   final ApiKeyLoader apiKeyLoader;
   final ProxyUrlLoader? proxyUrlLoader;
   final String model;
+  final String groqModel;
   final Duration timeout;
 
   void dispose() {
@@ -57,8 +61,10 @@ class GeminiParserService {
     try {
       final proxyUrl = proxyUrlLoader != null ? await proxyUrlLoader!() : null;
       final apiKey = await apiKeyLoader();
-      final hasProxy = proxyUrl != null && proxyUrl.trim().isNotEmpty;
-      final hasKey = apiKey != null && apiKey.trim().isNotEmpty;
+      final trimmedProxy = proxyUrl?.trim() ?? '';
+      final trimmedKey = apiKey?.trim() ?? '';
+      final hasProxy = trimmedProxy.isNotEmpty;
+      final hasKey = trimmedKey.isNotEmpty;
 
       if (!hasProxy && !hasKey) {
         return ParseResult(
@@ -73,24 +79,37 @@ class GeminiParserService {
         );
       }
 
+      final isGroq =
+          (!hasProxy && hasKey && trimmedKey.startsWith('gsk_')) ||
+          (hasProxy && trimmedProxy.contains('groq.com'));
+
       final uri = hasProxy
-          ? Uri.parse(proxyUrl.trim())
-          : Uri.parse(
-              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
-            );
+          ? Uri.parse(trimmedProxy)
+          : isGroq
+              ? Uri.parse('https://api.groq.com/openai/v1/chat/completions')
+              : Uri.parse(
+                  'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
+                );
 
       final headers = <String, String>{
         'Content-Type': 'application/json',
-        if (hasKey && !hasProxy) 'x-goog-api-key': apiKey.trim(),
-        if (hasKey && hasProxy) 'Authorization': 'Bearer ${apiKey.trim()}',
+        if (hasKey && !hasProxy && !isGroq) 'x-goog-api-key': trimmedKey,
+        if (hasKey && (hasProxy || isGroq)) 'Authorization': 'Bearer $trimmedKey',
       };
 
-      final payload = _buildGeminiPayload(
-        rawText: trimmed,
-        accountNames: accountNames,
-        categoryNames: categoryNames,
-        referenceTime: referenceTime,
-      );
+      final payload = isGroq
+          ? _buildGroqPayload(
+              rawText: trimmed,
+              accountNames: accountNames,
+              categoryNames: categoryNames,
+              referenceTime: referenceTime,
+            )
+          : _buildGeminiPayload(
+              rawText: trimmed,
+              accountNames: accountNames,
+              categoryNames: categoryNames,
+              referenceTime: referenceTime,
+            );
 
       final response = await _httpClient
           .post(uri, headers: headers, body: jsonEncode(payload))
@@ -106,7 +125,7 @@ class GeminiParserService {
         );
       }
 
-      final parsed = _decodeGeminiResponse(response.body);
+      final parsed = _decodeAiResponse(response.body);
       if (parsed.isEmpty) {
         return _fallback(
           trimmed,
@@ -119,7 +138,7 @@ class GeminiParserService {
 
       return ParseResult(
         transactions: parsed,
-        source: ParseSource.geminiOnline,
+        source: isGroq ? ParseSource.groqOnline : ParseSource.geminiOnline,
       );
     } on TimeoutException {
       return _fallback(
@@ -159,13 +178,20 @@ class GeminiParserService {
     );
   }
 
-  Map<String, Object?> _buildGeminiPayload({
-    required String rawText,
+  String _buildSystemPrompt({
     required List<String> accountNames,
     required List<String> categoryNames,
     required DateTime referenceTime,
+    required bool includeJsonExample,
   }) {
-    final systemPrompt = '''
+    final schemaHint = includeJsonExample
+        ? '''
+
+Format JSON wajib:
+{"transactions":[{"type":"EXPENSE|INCOME|TRANSFER","amount":30000,"admin_fee":0,"title":"...","note":null,"suggested_category":"...","source_account":"...","destination_account":null,"is_receivable":false,"counterparty_name":null,"transaction_date":"2026-11-30T12:30:00","confidence":0.95}]}'''
+        : '';
+
+    return '''
 Kamu adalah mesin ekstraksi transaksi keuangan Indonesia untuk aplikasi FinSnap.
 Waktu lokal perangkat saat ini: ${referenceTime.toIso8601String()}.
 Daftar dompet aktif pengguna: ${accountNames.join(', ')}.
@@ -178,8 +204,46 @@ Aturan ketat:
 4. Untuk top-up / transfer, gunakan type `TRANSFER` dan pisahkan `admin_fee`.
 5. Jika transaksi menalangi teman (`talangin`, `piutang`), set `is_receivable: true` dan isi `counterparty_name`.
 6. Isi `transaction_date` dalam ISO-8601 berdasarkan konteks waktu lokal di atas (mis. "kemarin" = H-1).
-7. Jawab HANYA JSON valid sesuai skema.
+7. Jawab HANYA JSON valid sesuai skema.$schemaHint
 ''';
+  }
+
+  Map<String, Object?> _buildGroqPayload({
+    required String rawText,
+    required List<String> accountNames,
+    required List<String> categoryNames,
+    required DateTime referenceTime,
+  }) {
+    final systemPrompt = _buildSystemPrompt(
+      accountNames: accountNames,
+      categoryNames: categoryNames,
+      referenceTime: referenceTime,
+      includeJsonExample: true,
+    );
+
+    return <String, Object?>{
+      'model': groqModel,
+      'temperature': 0.1,
+      'response_format': {'type': 'json_object'},
+      'messages': [
+        {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': rawText},
+      ],
+    };
+  }
+
+  Map<String, Object?> _buildGeminiPayload({
+    required String rawText,
+    required List<String> accountNames,
+    required List<String> categoryNames,
+    required DateTime referenceTime,
+  }) {
+    final systemPrompt = _buildSystemPrompt(
+      accountNames: accountNames,
+      categoryNames: categoryNames,
+      referenceTime: referenceTime,
+      includeJsonExample: false,
+    );
 
     return <String, Object?>{
       'system_instruction': {
@@ -203,15 +267,30 @@ Aturan ketat:
     };
   }
 
-  List<ParsedTransaction> _decodeGeminiResponse(String responseBody) {
+  List<ParsedTransaction> _decodeAiResponse(String responseBody) {
     final decoded = jsonDecode(responseBody);
     if (decoded is! Map<String, Object?>) return const [];
 
-    // Support both direct `{transactions: [...]}` (from proxy) and standard
-    // Gemini `candidates[0].content.parts[0].text` envelope.
+    // Support direct `{transactions: [...]}` (from proxy), Gemini
+    // `candidates[0].content.parts[0].text`, and OpenAI/Groq
+    // `choices[0].message.content` envelopes.
     Map<String, Object?>? structuredMap;
     if (decoded['transactions'] is List) {
       structuredMap = decoded;
+    } else if (decoded['choices'] is List) {
+      final choices = decoded['choices']! as List<Object?>;
+      if (choices.isNotEmpty && choices.first is Map<String, Object?>) {
+        final message =
+            (choices.first! as Map<String, Object?>)['message']
+                as Map<String, Object?>?;
+        final content = message?['content'] as String?;
+        if (content != null && content.trim().isNotEmpty) {
+          final inner = jsonDecode(content.trim());
+          if (inner is Map<String, Object?>) {
+            structuredMap = inner;
+          }
+        }
+      }
     } else if (decoded['candidates'] is List) {
       final candidates = decoded['candidates']! as List<Object?>;
       if (candidates.isNotEmpty && candidates.first is Map<String, Object?>) {

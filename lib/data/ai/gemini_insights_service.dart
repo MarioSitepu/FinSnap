@@ -13,6 +13,7 @@ class GeminiInsightsService {
     required this.apiKeyLoader,
     this.proxyUrlLoader,
     this.model = 'gemini-2.0-flash',
+    this.groqModel = 'openai/gpt-oss-20b',
     this.timeout = const Duration(seconds: 5),
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
@@ -22,6 +23,7 @@ class GeminiInsightsService {
   final ApiKeyLoader apiKeyLoader;
   final ProxyUrlLoader? proxyUrlLoader;
   final String model;
+  final String groqModel;
   final Duration timeout;
 
   void dispose() {
@@ -35,19 +37,27 @@ class GeminiInsightsService {
     try {
       final proxyUrl = proxyUrlLoader != null ? await proxyUrlLoader!() : null;
       final apiKey = await apiKeyLoader();
-      final hasProxy = proxyUrl != null && proxyUrl.trim().isNotEmpty;
-      final hasKey = apiKey != null && apiKey.trim().isNotEmpty;
+      final trimmedProxy = proxyUrl?.trim() ?? '';
+      final trimmedKey = apiKey?.trim() ?? '';
+      final hasProxy = trimmedProxy.isNotEmpty;
+      final hasKey = trimmedKey.isNotEmpty;
       if (!hasProxy && !hasKey) return fallback;
 
+      final isGroq =
+          (!hasProxy && hasKey && trimmedKey.startsWith('gsk_')) ||
+          (hasProxy && trimmedProxy.contains('groq.com'));
+
       final uri = hasProxy
-          ? Uri.parse(proxyUrl.trim())
-          : Uri.parse(
-              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
-            );
+          ? Uri.parse(trimmedProxy)
+          : isGroq
+              ? Uri.parse('https://api.groq.com/openai/v1/chat/completions')
+              : Uri.parse(
+                  'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
+                );
       final headers = <String, String>{
         'Content-Type': 'application/json',
-        if (hasKey && !hasProxy) 'x-goog-api-key': apiKey.trim(),
-        if (hasKey && hasProxy) 'Authorization': 'Bearer ${apiKey.trim()}',
+        if (hasKey && !hasProxy && !isGroq) 'x-goog-api-key': trimmedKey,
+        if (hasKey && (hasProxy || isGroq)) 'Authorization': 'Bearer $trimmedKey',
       };
 
       final prompt =
@@ -55,11 +65,15 @@ class GeminiInsightsService {
           'dan langsung ke inti berdasarkan statistik agregat anggaran bulanan berikut (satuan Rupiah): '
           '${jsonEncode(report.toAggregatePayload())}';
 
-      final response = await _httpClient
-          .post(
-            uri,
-            headers: headers,
-            body: jsonEncode({
+      final body = isGroq
+          ? <String, Object?>{
+              'model': groqModel,
+              'temperature': 0.3,
+              'messages': [
+                {'role': 'user', 'content': prompt},
+              ],
+            }
+          : <String, Object?>{
               'contents': [
                 {
                   'role': 'user',
@@ -69,8 +83,10 @@ class GeminiInsightsService {
                 },
               ],
               'generationConfig': {'temperature': 0.3},
-            }),
-          )
+            };
+
+      final response = await _httpClient
+          .post(uri, headers: headers, body: jsonEncode(body))
           .timeout(timeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -78,19 +94,33 @@ class GeminiInsightsService {
       }
 
       final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, Object?> && decoded['candidates'] is List) {
-        final candidates = decoded['candidates']! as List<Object?>;
-        if (candidates.isNotEmpty && candidates.first is Map<String, Object?>) {
-          final content =
-              (candidates.first! as Map<String, Object?>)['content']
-                  as Map<String, Object?>?;
-          final parts = content?['parts'] as List<Object?>?;
-          if (parts != null &&
-              parts.isNotEmpty &&
-              parts.first is Map<String, Object?>) {
-            final text = (parts.first! as Map<String, Object?>)['text'] as String?;
-            if (text != null && text.trim().isNotEmpty) {
-              return text.trim();
+      if (decoded is Map<String, Object?>) {
+        if (decoded['choices'] is List) {
+          final choices = decoded['choices']! as List<Object?>;
+          if (choices.isNotEmpty && choices.first is Map<String, Object?>) {
+            final message =
+                (choices.first! as Map<String, Object?>)['message']
+                    as Map<String, Object?>?;
+            final content = message?['content'] as String?;
+            if (content != null && content.trim().isNotEmpty) {
+              return content.trim();
+            }
+          }
+        }
+        if (decoded['candidates'] is List) {
+          final candidates = decoded['candidates']! as List<Object?>;
+          if (candidates.isNotEmpty && candidates.first is Map<String, Object?>) {
+            final content =
+                (candidates.first! as Map<String, Object?>)['content']
+                    as Map<String, Object?>?;
+            final parts = content?['parts'] as List<Object?>?;
+            if (parts != null &&
+                parts.isNotEmpty &&
+                parts.first is Map<String, Object?>) {
+              final text = (parts.first! as Map<String, Object?>)['text'] as String?;
+              if (text != null && text.trim().isNotEmpty) {
+                return text.trim();
+              }
             }
           }
         }

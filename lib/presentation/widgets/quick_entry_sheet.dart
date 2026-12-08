@@ -601,9 +601,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           children: [
             Chip(
               label: Text(
-                result.source == ParseSource.geminiOnline
-                    ? 'Gemini Flash AI'
-                    : 'Offline Regex Fallback',
+                switch (result.source) {
+                  ParseSource.geminiOnline => 'Gemini Flash AI',
+                  ParseSource.groqOnline => 'Groq AI',
+                  ParseSource.offlineFallback => 'Offline Regex Fallback',
+                },
                 style: const TextStyle(fontSize: 12),
               ),
             ),

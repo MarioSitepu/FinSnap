@@ -158,5 +158,78 @@ void main() {
       expect(result.source, equals(ParseSource.offlineFallback));
       expect(result.transactions.first.amount, equals(5000));
     });
+
+    test('auto-detects Groq gsk_ API key and parses OpenAI-compatible JSON response', () async {
+      Uri? capturedUri;
+      String? capturedAuth;
+      Map<String, Object?>? capturedBody;
+      final client = MockClient((request) async {
+        capturedUri = request.url;
+        capturedAuth = request.headers['Authorization'];
+        capturedBody = jsonDecode(request.body) as Map<String, Object?>;
+        final groqResponse = {
+          'choices': [
+            {
+              'message': {
+                'content': jsonEncode({
+                  'transactions': [
+                    {
+                      'type': 'TRANSFER',
+                      'amount': 100000,
+                      'admin_fee': 1000,
+                      'title': 'Top up GoPay',
+                      'note': null,
+                      'suggested_category': null,
+                      'source_account': 'BCA',
+                      'destination_account': 'GoPay',
+                      'is_receivable': false,
+                      'counterparty_name': null,
+                      'transaction_date': '2026-11-30T12:30:00',
+                      'confidence': 0.98,
+                    },
+                    {
+                      'type': 'EXPENSE',
+                      'amount': 18000,
+                      'admin_fee': 0,
+                      'title': 'Kopi',
+                      'note': null,
+                      'suggested_category': 'Makan & Minum',
+                      'source_account': 'GoPay',
+                      'destination_account': null,
+                      'is_receivable': false,
+                      'counterparty_name': null,
+                      'transaction_date': '2026-11-30T12:30:00',
+                      'confidence': 0.95,
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        };
+        return http.Response(jsonEncode(groqResponse), 200);
+      });
+
+      final service = GeminiParserService(
+        httpClient: client,
+        apiKeyLoader: () async => 'gsk_mock_test_key',
+      );
+
+      final result = await service.parseText(
+        'Top up gopay 100rb dari bca admin 1000, terus beli kopi 18rb pakai gopay',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(capturedUri.toString(), contains('api.groq.com/openai/v1/chat/completions'));
+      expect(capturedAuth, equals('Bearer gsk_mock_test_key'));
+      expect(capturedBody?['model'], equals('openai/gpt-oss-20b'));
+      expect(result.source, equals(ParseSource.groqOnline));
+      expect(result.transactions, hasLength(2));
+      expect(result.transactions[0].type, equals(TransactionType.transfer));
+      expect(result.transactions[0].adminFee, equals(1000));
+      expect(result.transactions[1].amount, equals(18000));
+    });
   });
 }

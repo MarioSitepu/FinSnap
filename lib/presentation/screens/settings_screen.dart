@@ -131,7 +131,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           const SizedBox(height: 18),
           Text(
-            'Hybrid AI (Gemini Flash — Aman via Secure Storage)',
+            'Hybrid AI (Groq / Gemini — Aman via Secure Storage)',
             style: Theme.of(context)
                 .textTheme
                 .titleSmall
@@ -149,8 +149,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     obscureText: true,
                     enabled: _loadedSecrets,
                     decoration: const InputDecoration(
-                      labelText: 'Gemini API Key (BYOK Opsional)',
-                      helperText: 'Disimpan terenkripsi lokal. Kosongkan untuk mode Offline Fallback.',
+                      labelText: 'API Key Groq (gsk_...) atau Gemini (BYOK Opsional)',
+                      helperText:
+                          'Otomatis deteksi Groq (gsk_...) atau Gemini. Disimpan terenkripsi lokal.',
                     ),
                   ),
                   const SizedBox(height: 10),

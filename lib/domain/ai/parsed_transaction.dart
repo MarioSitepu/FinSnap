@@ -1,6 +1,6 @@
 import 'package:finance_app/data/database/tables.dart';
 
-enum ParseSource { geminiOnline, offlineFallback }
+enum ParseSource { geminiOnline, groqOnline, offlineFallback }
 
 /// Structured transaction DTO matching PRD v2.1 Section 5.2 JSON contract.
 final class ParsedTransaction {
