@@ -175,7 +175,30 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Tanya riwayat transaksi', style: theme.textTheme.titleSmall),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final suggestion in const [
+                              'Total makan 7 hari',
+                              'Pengeluaran terbesar',
+                              'Total kopi bulan ini',
+                            ])
+                              ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  suggestion,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                                onPressed: () {
+                                  _qaController.text = suggestion;
+                                  _runQa();
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
@@ -341,6 +364,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     }
 
     final maxVal = totals.fold<int>(0, (prev, el) => el > prev ? el : prev);
+    final weekTotal = totals.fold<int>(0, (a, b) => a + b);
+    final avgDaily = weekTotal / 7.0;
     final dayFmt = DateFormat('E');
     final todayColor = theme.colorScheme.primary;
     final mutedBarColor = theme.colorScheme.onSurface.withValues(alpha: 0.18);
@@ -356,22 +381,57 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               children: [
                 Text('Pengeluaran 7 hari terakhir', style: theme.textTheme.titleSmall),
                 Text(
-                  CurrencyFormatter.formatCompactIdr(
-                    totals.fold<int>(0, (a, b) => a + b),
-                  ),
+                  CurrencyFormatter.formatCompactIdr(weekTotal),
                   style: AppTheme.tabularNumber.copyWith(
                     fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            if (avgDaily > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Rata-rata ${CurrencyFormatter.formatIdr(avgDaily.round())}/hari',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 18),
             SizedBox(
               height: 184,
               child: BarChart(
                 BarChartData(
-                  maxY: maxVal > 0 ? maxVal * 1.2 : 100000,
+                  maxY: maxVal > 0 ? maxVal * 1.25 : 100000,
+                  barTouchData: BarTouchData(
+                    enabled: true,
+                    touchTooltipData: BarTouchTooltipData(
+                      tooltipRoundedRadius: 8,
+                      getTooltipColor: (_) => theme.colorScheme.primary,
+                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                        return BarTooltipItem(
+                          CurrencyFormatter.formatIdr(rod.toY.round()),
+                          AppTheme.tabularNumber.copyWith(
+                            color: theme.colorScheme.onPrimary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  extraLinesData: avgDaily > 0
+                      ? ExtraLinesData(
+                          horizontalLines: [
+                            HorizontalLine(
+                              y: avgDaily,
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                              strokeWidth: 1,
+                              dashArray: [4, 4],
+                            ),
+                          ],
+                        )
+                      : null,
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,

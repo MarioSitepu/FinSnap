@@ -273,10 +273,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
             borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Theme.of(context).dividerColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -293,9 +294,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 CurrencyFormatter.formatIdr(_calculator.currentValue),
                 key: const Key('quick_entry_amount_display'),
                 style: AppTheme.tabularNumber.copyWith(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -432,7 +434,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Widget _buildCalculatorKeypad() {
-    Widget keyBtn(String label, VoidCallback onTap, {bool accent = false}) {
+    final theme = Theme.of(context);
+    Widget keyBtn(
+      String label,
+      VoidCallback onTap, {
+      bool accent = false,
+      bool primary = false,
+    }) {
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.all(3),
@@ -441,9 +449,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 padding: EdgeInsets.zero,
-                backgroundColor: accent
-                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
-                    : null,
+                backgroundColor: primary
+                    ? theme.colorScheme.primary
+                    : (accent
+                        ? theme.colorScheme.onSurface.withValues(alpha: 0.07)
+                        : theme.colorScheme.surface),
+                foregroundColor: primary
+                    ? theme.colorScheme.onPrimary
+                    : theme.colorScheme.onSurface,
+                side: BorderSide(
+                  color: primary ? theme.colorScheme.primary : theme.dividerColor,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -455,8 +471,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 label,
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: accent ? Theme.of(context).colorScheme.primary : null,
+                  fontWeight: FontWeight.w600,
+                  color: primary ? theme.colorScheme.onPrimary : null,
                 ),
               ),
             ),
@@ -502,7 +518,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         Row(
           children: [
             keyBtn('C', _calculator.clear),
-            keyBtn('=', _calculator.evaluate, accent: true),
+            keyBtn('=', _calculator.evaluate, primary: true),
           ],
         ),
       ],
@@ -520,6 +536,25 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             labelText: 'Ketik transaksi bahasa sehari-hari',
             hintText: 'Contoh: Beli pertalite 30rb tunai dan es teh 5rb qris bca',
           ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final sample in const [
+              'Kopi 18rb gopay',
+              'Makan siang 35rb tunai',
+              'Top up gopay 100rb bca admin 1000',
+            ])
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(sample, style: const TextStyle(fontSize: 11)),
+                onPressed: () {
+                  _aiInputController.text = sample;
+                },
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         FilledButton.icon(

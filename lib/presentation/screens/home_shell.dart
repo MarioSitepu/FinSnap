@@ -4,6 +4,7 @@ import 'package:finance_app/presentation/screens/analytics_screen.dart';
 import 'package:finance_app/presentation/screens/dashboard_screen.dart';
 import 'package:finance_app/presentation/screens/settings_screen.dart';
 import 'package:finance_app/presentation/screens/wallets_screen.dart';
+import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,11 +26,11 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _selectedIndex = 0;
 
-  static const _navItems = <(String label, IconData icon)>[
-    ('Beranda', Icons.grid_view_outlined),
-    ('Dompet', Icons.account_balance_wallet_outlined),
-    ('Analitik', Icons.bar_chart_outlined),
-    ('Pengaturan', Icons.tune_outlined),
+  static const _navItems = <(String label, IconData icon, IconData activeIcon)>[
+    ('Beranda', Icons.grid_view_outlined, Icons.grid_view_rounded),
+    ('Dompet', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded),
+    ('Analitik', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+    ('Pengaturan', Icons.tune_outlined, Icons.tune_rounded),
   ];
 
   @override
@@ -62,24 +63,107 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
         return Scaffold(
           body: IndexedStack(index: _selectedIndex, children: pages),
-          bottomNavigationBar: Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
-            ),
-            child: NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-              destinations: [
-                for (final item in _navItems)
-                  NavigationDestination(
-                    icon: Icon(item.$2, size: 20),
-                    label: item.$1,
+          bottomNavigationBar: _buildMobileDock(context),
+        );
+      },
+    );
+  }
+
+  Widget _buildMobileDock(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final activeBg = isDark
+        ? Colors.white.withValues(alpha: 0.1)
+        : AppTheme.subtleFill;
+
+    Widget navItem(int index) {
+      final item = _navItems[index];
+      final selected = _selectedIndex == index;
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _selectedIndex = index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: selected ? activeBg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
                   ),
+                  child: Icon(
+                    selected ? item.$3 : item.$2,
+                    size: 20,
+                    color: selected
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  item.$1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              navItem(0),
+              navItem(1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Material(
+                  color: theme.colorScheme.primary,
+                  borderRadius: BorderRadius.circular(14),
+                  elevation: 0,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => showQuickEntrySheet(context),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 24,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              navItem(2),
+              navItem(3),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -101,14 +185,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+                const FinSnapBrandMark(size: 26),
                 const SizedBox(width: 10),
                 Text(
                   'FinSnap',
@@ -147,7 +224,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                       SizedBox(
                         width: 20,
                         child: Icon(
-                          _navItems[i].$2,
+                          _selectedIndex == i ? _navItems[i].$3 : _navItems[i].$2,
                           size: 18,
                           color: _selectedIndex == i
                               ? theme.colorScheme.onSurface

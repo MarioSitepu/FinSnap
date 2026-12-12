@@ -408,3 +408,106 @@ class _WalletEmblemPainter extends CustomPainter {
   bool shouldRepaint(_WalletEmblemPainter oldDelegate) =>
       oldDelegate.kind != kind || oldDelegate.color != color;
 }
+
+/// Crisp geometric FinSnap monogram mark matching the launcher icon.
+class FinSnapBrandMark extends StatelessWidget {
+  const FinSnapBrandMark({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF111111);
+    final fg = isDark ? const Color(0xFF111111) : const Color(0xFFFFFFFF);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: CustomPaint(
+        painter: _BrandMarkPainter(color: fg),
+      ),
+    );
+  }
+}
+
+class _BrandMarkPainter extends CustomPainter {
+  const _BrandMarkPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 28.0;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    // Minimal geometric 'F' stem & bars
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(7.5 * s, 6.5 * s, 3.2 * s, 15 * s),
+        Radius.circular(1.2 * s),
+      ),
+      fill,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(7.5 * s, 6.5 * s, 12.5 * s, 3.2 * s),
+        Radius.circular(1.2 * s),
+      ),
+      fill,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(7.5 * s, 12.6 * s, 9.2 * s, 2.8 * s),
+        Radius.circular(1.1 * s),
+      ),
+      fill,
+    );
+    // Signature period dot
+    canvas.drawCircle(Offset(19.2 * s, 19.6 * s), 2.1 * s, fill);
+  }
+
+  @override
+  bool shouldRepaint(_BrandMarkPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// Subtle architectural contour arcs for physical monochrome wallet cards.
+class WalletCardBackdrop extends StatelessWidget {
+  const WalletCardBackdrop({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _WalletBackdropPainter(color: color));
+  }
+}
+
+class _WalletBackdropPainter extends CustomPainter {
+  const _WalletBackdropPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final arcPaint = Paint()
+      ..color = color.withValues(alpha: 0.08)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    final origin = Offset(size.width * 0.92, size.height * 0.15);
+    for (var i = 1; i <= 4; i++) {
+      canvas.drawCircle(origin, i * 26.0, arcPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WalletBackdropPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

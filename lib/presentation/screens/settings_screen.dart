@@ -1,4 +1,5 @@
 import 'package:finance_app/core/formatters/currency_formatter.dart';
+import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/data/services/export_backup_service.dart';
@@ -130,12 +131,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           const SizedBox(height: 18),
-          Text(
-            'Hybrid AI (Groq / Gemini — Aman via Secure Storage)',
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Hybrid AI (Groq / Gemini)',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              _buildAiStatusPill(context),
+            ],
           ),
           const SizedBox(height: 8),
           Card(
@@ -148,6 +155,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     controller: _apiKeyController,
                     obscureText: true,
                     enabled: _loadedSecrets,
+                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'API Key Groq (gsk_...) atau Gemini (BYOK Opsional)',
                       helperText:
@@ -217,6 +225,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAiStatusPill(BuildContext context) {
+    final key = _apiKeyController.text.trim();
+    final proxy = _proxyUrlController.text.trim();
+    final (String label, Color dotColor) = key.startsWith('gsk_') || proxy.contains('groq.com')
+        ? ('Groq AI Aktif', AppTheme.statusGreen)
+        : (key.isNotEmpty || proxy.isNotEmpty
+            ? ('Gemini AI Aktif', AppTheme.statusGreen)
+            : ('Mode Offline', Theme.of(context).colorScheme.onSurfaceVariant));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ],
       ),
     );
   }

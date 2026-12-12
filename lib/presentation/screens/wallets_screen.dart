@@ -50,6 +50,14 @@ class WalletsScreen extends ConsumerWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 40),
             children: [
+          _buildNetWorthCard(
+            context,
+            operationalTotal: operationalTotal,
+            savingsTotal: savingsTotal,
+            walletCount: accounts.length,
+            hideBalance: hideBalance,
+          ),
+          const SizedBox(height: 22),
           _sectionHeader(
             context,
             'Saldo Operasional',
@@ -114,6 +122,114 @@ class WalletsScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildNetWorthCard(
+    BuildContext context, {
+    required int operationalTotal,
+    required int savingsTotal,
+    required int walletCount,
+    required bool hideBalance,
+  }) {
+    final theme = Theme.of(context);
+    final netWorth = operationalTotal + savingsTotal;
+    final positiveOp = operationalTotal > 0 ? operationalTotal : 0;
+    final positiveSav = savingsTotal > 0 ? savingsTotal : 0;
+    final denom = positiveOp + positiveSav;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Total Aset Likuid', style: theme.textTheme.bodySmall),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$walletCount dompet aktif',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              CurrencyFormatter.formatIdr(netWorth, hidden: hideBalance),
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.6,
+              ),
+            ),
+            if (denom > 0) ...[
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 6,
+                  child: Row(
+                    children: [
+                      if (positiveOp > 0)
+                        Expanded(
+                          flex: positiveOp,
+                          child: Container(color: theme.colorScheme.primary),
+                        ),
+                      if (positiveOp > 0 && positiveSav > 0)
+                        const SizedBox(width: 2),
+                      if (positiveSav > 0)
+                        Expanded(
+                          flex: positiveSav,
+                          child: Container(
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _legendDot(context, theme.colorScheme.primary, 'Operasional'),
+                  const SizedBox(width: 16),
+                  _legendDot(
+                    context,
+                    theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                    'Tabungan',
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _legendDot(BuildContext context, Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
   Widget _sectionHeader(BuildContext context, String title, String trailing) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -163,67 +279,88 @@ class WalletsScreen extends ConsumerWidget {
                 end: Alignment.bottomRight,
                 colors: isDark
                     ? const [Color(0xFFFAFAFA), Color(0xFFE5E5E5)]
-                    : const [Color(0xFF1C1C1C), Color(0xFF0E0E0E)],
+                    : const [Color(0xFF1F1F1F), Color(0xFF0C0C0C)],
               )
             : null,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: useInvertedCard ? null : Border.all(color: theme.dividerColor),
+        boxShadow: useInvertedCard && !isDark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.10),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 12, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
           children: [
-            Row(
-              children: [
-                WalletCardEmblem(kind: account.type.name, color: fg),
-                const SizedBox(width: 12),
-                Text(
-                  account.type.name.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.6,
-                    color: fgMuted,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: WalletCardBackdrop(color: fg),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      WalletCardEmblem(kind: account.type.name, color: fg),
+                      const SizedBox(width: 12),
+                      Text(
+                        account.type.name.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.6,
+                          color: fgMuted,
+                        ),
+                      ),
+                      const Spacer(),
+                      PopupMenuButton<String>(
+                        icon: Icon(Icons.more_horiz, color: fgMuted, size: 20),
+                        onSelected: (action) async {
+                          if (action == 'adjust') {
+                            await _showAdjustBalanceDialog(context, ref, account);
+                          } else if (action == 'archive') {
+                            await _confirmArchiveAccount(context, ref, account);
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'adjust', child: Text('Sesuaikan saldo')),
+                          PopupMenuItem(value: 'archive', child: Text('Arsipkan dompet')),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const Spacer(),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_horiz, color: fgMuted, size: 20),
-                  onSelected: (action) async {
-                    if (action == 'adjust') {
-                      await _showAdjustBalanceDialog(context, ref, account);
-                    } else if (action == 'archive') {
-                      await _confirmArchiveAccount(context, ref, account);
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'adjust', child: Text('Sesuaikan saldo')),
-                    PopupMenuItem(value: 'archive', child: Text('Arsipkan dompet')),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              account.name,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: fgMuted,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              CurrencyFormatter.formatIdr(
-                account.currentBalance,
-                hidden: hideBalance,
-              ),
-              style: AppTheme.tabularNumber.copyWith(
-                fontSize: 22,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.4,
-                color: fg,
+                  const SizedBox(height: 16),
+                  Text(
+                    account.name,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: fgMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    CurrencyFormatter.formatIdr(
+                      account.currentBalance,
+                      hidden: hideBalance,
+                    ),
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.4,
+                      color: fg,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -244,29 +381,85 @@ class WalletsScreen extends ConsumerWidget {
       builder: (context, snapshot) {
         final paid = snapshot.data ?? 0;
         final remaining = (rec.amount - paid).clamp(0, rec.amount);
+        final ratio = rec.amount > 0 ? (paid / rec.amount).clamp(0.0, 1.0) : 0.0;
+        final displayName = rec.counterpartyName ?? rec.title ?? 'Piutang';
+        final initial = displayName.trim().isNotEmpty
+            ? displayName.trim()[0].toUpperCase()
+            : 'P';
+        final theme = Theme.of(context);
 
         return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            title: Text(
-              rec.counterpartyName ?? rec.title ?? 'Piutang',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'Sisa ${CurrencyFormatter.formatIdr(remaining, hidden: hideBalance)} '
-              'dari ${CurrencyFormatter.formatIdr(rec.amount, hidden: hideBalance)}',
-            ),
-            trailing: FilledButton.tonal(
-              onPressed: accounts.isEmpty
-                  ? null
-                  : () => _showSettleReceivableDialog(
-                        context,
-                        ref,
-                        rec,
-                        remaining,
-                        accounts,
+          margin: const EdgeInsets.only(bottom: 10),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
                       ),
-              child: const Text('Lunasi'),
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Sisa ${CurrencyFormatter.formatIdr(remaining, hidden: hideBalance)} '
+                            'dari ${CurrencyFormatter.formatIdr(rec.amount, hidden: hideBalance)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: accounts.isEmpty
+                          ? null
+                          : () => _showSettleReceivableDialog(
+                                context,
+                                ref,
+                                rec,
+                                remaining,
+                                accounts,
+                              ),
+                      child: const Text('Lunasi'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 4,
+                    color: AppTheme.statusGreen,
+                    backgroundColor: theme.dividerColor,
+                  ),
+                ),
+              ],
             ),
           ),
         );

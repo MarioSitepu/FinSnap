@@ -53,20 +53,29 @@ class DashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         toolbarHeight: 64,
         titleSpacing: isWide ? 32 : 20,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              'FinSnap',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${dateFmt.format(cycle.start)} – ${dateFmt.format(cycle.end)}',
-              style: Theme.of(context).textTheme.bodySmall,
+            if (!isWide) ...[
+              const FinSnapBrandMark(size: 28),
+              const SizedBox(width: 10),
+            ],
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'FinSnap',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  '${dateFmt.format(cycle.start)} – ${dateFmt.format(cycle.end)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
           ],
         ),
@@ -218,48 +227,89 @@ class DashboardScreen extends ConsumerWidget {
 
     final canvasBg = Theme.of(context).scaffoldBackgroundColor;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: cardBg,
-              gradient: isOverbudget
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: isDark
-                          ? const [Color(0xFFFAFAFA), Color(0xFFEAEAEA)]
-                          : const [Color(0xFF1A1A1A), Color(0xFF0D0D0D)],
-                    ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Jatah Aman Hari Ini',
-                      style: TextStyle(
-                        color: fgMuted,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Sisa ${safeToSpend.remainingDays} hari',
-                      style: AppTheme.tabularNumber.copyWith(
-                        color: fgMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
                 ),
+              ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: cardBg,
+                gradient: isOverbudget
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: isDark
+                            ? const [Color(0xFFFAFAFA), Color(0xFFEAEAEA)]
+                            : const [Color(0xFF1D1D1D), Color(0xFF0A0A0A)],
+                      ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Jatah Aman Hari Ini',
+                        style: TextStyle(
+                          color: fgMuted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: fgPrimary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: isOverbudget
+                                    ? Colors.white
+                                    : (burnRate.hasAlerts
+                                        ? AppTheme.statusYellow
+                                        : AppTheme.statusGreen),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Sisa ${safeToSpend.remainingDays} hari',
+                              style: AppTheme.tabularNumber.copyWith(
+                                color: fgPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 8),
                 Text(
                   CurrencyFormatter.formatIdr(
@@ -454,6 +504,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -497,53 +548,123 @@ class DashboardScreen extends ConsumerWidget {
     bool hideBalance,
   ) {
     final theme = Theme.of(context);
+    final totalFlow = summary.totalIncome + summary.totalExpense;
+    final incomeShare = totalFlow > 0 ? summary.totalIncome / totalFlow : 0.5;
+    final expenseShare = totalFlow > 0 ? summary.totalExpense / totalFlow : 0.5;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Pemasukan', style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(
-                    CurrencyFormatter.formatIdr(
-                      summary.totalIncome,
-                      hidden: hideBalance,
-                    ),
-                    style: AppTheme.tabularNumber.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.statusGreen,
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: AppTheme.statusGreen.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(
+                              Icons.south_west_rounded,
+                              size: 13,
+                              color: AppTheme.statusGreen,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('Pemasukan', style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        CurrencyFormatter.formatIdr(
+                          summary.totalIncome,
+                          hidden: hideBalance,
+                        ),
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.statusGreen,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            Container(width: 1, height: 32, color: theme.dividerColor),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Pengeluaran', style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(
-                    CurrencyFormatter.formatIdr(
-                      summary.totalExpense,
-                      hidden: hideBalance,
-                    ),
-                    style: AppTheme.tabularNumber.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
+                ),
+                Container(width: 1, height: 40, color: theme.dividerColor),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(
+                              Icons.north_east_rounded,
+                              size: 13,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('Pengeluaran', style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        CurrencyFormatter.formatIdr(
+                          summary.totalExpense,
+                          hidden: hideBalance,
+                        ),
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+            if (totalFlow > 0) ...[
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 5,
+                  child: Row(
+                    children: [
+                      if (summary.totalIncome > 0)
+                        Expanded(
+                          flex: (incomeShare * 1000).round().clamp(1, 1000),
+                          child: Container(color: AppTheme.statusGreen),
+                        ),
+                      if (summary.totalIncome > 0 && summary.totalExpense > 0)
+                        const SizedBox(width: 2),
+                      if (summary.totalExpense > 0)
+                        Expanded(
+                          flex: (expenseShare * 1000).round().clamp(1, 1000),
+                          child: Container(color: theme.colorScheme.onSurface),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -679,34 +800,120 @@ class DashboardScreen extends ConsumerWidget {
             ),
           )
         else
-          Card(
-            child: Column(
-              children: [
-                for (var i = 0; i < transactions.length; i++) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: ReceiptDivider(color: theme.dividerColor),
-                    ),
-                  _buildLedgerRow(
-                    context,
-                    ref,
-                    transactions[i],
-                    accountMap[transactions[i].accountId],
-                    transactions[i].toAccountId != null
-                        ? accountMap[transactions[i].toAccountId!]
-                        : null,
-                    transactions[i].categoryId != null
-                        ? categoryMap[transactions[i].categoryId!]
-                        : null,
-                    hideBalance,
-                  ),
-                ],
-              ],
-            ),
+          ..._buildGroupedLedgerCards(
+            context,
+            ref,
+            transactions,
+            accountMap,
+            categoryMap,
+            hideBalance,
           ),
       ],
     );
+  }
+
+  List<Widget> _buildGroupedLedgerCards(
+    BuildContext context,
+    WidgetRef ref,
+    List<Transaction> transactions,
+    Map<int, Account> accountMap,
+    Map<int, Category> categoryMap,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final dayLabelFmt = DateFormat('EEE, d MMM');
+
+    final grouped = <DateTime, List<Transaction>>{};
+    for (final tx in transactions) {
+      final key = DateTime(
+        tx.transactionDate.year,
+        tx.transactionDate.month,
+        tx.transactionDate.day,
+      );
+      grouped.putIfAbsent(key, () => <Transaction>[]).add(tx);
+    }
+
+    final sortedDates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    final widgets = <Widget>[];
+
+    for (var g = 0; g < sortedDates.length; g++) {
+      final date = sortedDates[g];
+      final items = grouped[date]!;
+      final label = date == today
+          ? 'Hari ini'
+          : (date == yesterday ? 'Kemarin' : dayLabelFmt.format(date));
+
+      var dayOutflow = 0;
+      for (final tx in items) {
+        if (tx.type == TransactionType.expense && !tx.isReceivable) {
+          dayOutflow += tx.amount;
+        }
+      }
+
+      if (g > 0) widgets.add(const SizedBox(height: 12));
+      widgets.add(
+        Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (dayOutflow > 0)
+                      Text(
+                        CurrencyFormatter.formatIdr(-dayOutflow, hidden: hideBalance),
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Divider(height: 1, color: theme.dividerColor),
+              ),
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: ReceiptDivider(color: theme.dividerColor),
+                  ),
+                _buildLedgerRow(
+                  context,
+                  ref,
+                  items[i],
+                  accountMap[items[i].accountId],
+                  items[i].toAccountId != null
+                      ? accountMap[items[i].toAccountId!]
+                      : null,
+                  items[i].categoryId != null
+                      ? categoryMap[items[i].categoryId!]
+                      : null,
+                  hideBalance,
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return widgets;
   }
 
   Widget _buildLedgerRow(
