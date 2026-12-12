@@ -2,18 +2,27 @@ import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class WalletsScreen extends ConsumerWidget {
+class WalletsScreen extends ConsumerStatefulWidget {
   const WalletsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WalletsScreen> createState() => _WalletsScreenState();
+}
+
+class _WalletsScreenState extends ConsumerState<WalletsScreen> {
+  bool _refreshingPrices = false;
+
+  @override
+  Widget build(BuildContext context) {
     final accounts = ref.watch(activeAccountsProvider).valueOrNull ?? const [];
     final receivables = ref.watch(openReceivablesProvider).valueOrNull ?? const [];
+    final portfolio = ref.watch(stockPortfolioSummaryProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
     final operationalTotal = ref.watch(operationalBalanceProvider);
     final savingsTotal = ref.watch(savingsBalanceProvider);
@@ -28,7 +37,7 @@ class WalletsScreen extends ConsumerWidget {
         toolbarHeight: 64,
         titleSpacing: isWide ? 32 : 20,
         title: Text(
-          'Dompet & piutang',
+          'Dompet & aset',
           style: Theme.of(context)
               .textTheme
               .titleMedium
@@ -54,7 +63,9 @@ class WalletsScreen extends ConsumerWidget {
             context,
             operationalTotal: operationalTotal,
             savingsTotal: savingsTotal,
+            stockTotal: portfolio.totalMarketValue,
             walletCount: accounts.length,
+            stockCount: portfolio.valuations.length,
             hideBalance: hideBalance,
           ),
           const SizedBox(height: 22),
@@ -83,6 +94,8 @@ class WalletsScreen extends ConsumerWidget {
           else
             for (final acc in savingsAccounts)
               _buildAccountCard(context, ref, acc, hideBalance),
+          const SizedBox(height: 22),
+          _buildStockPortfolioSection(context, portfolio, hideBalance),
           const SizedBox(height: 22),
           _sectionHeader(
             context,
@@ -126,14 +139,17 @@ class WalletsScreen extends ConsumerWidget {
     BuildContext context, {
     required int operationalTotal,
     required int savingsTotal,
+    required int stockTotal,
     required int walletCount,
+    required int stockCount,
     required bool hideBalance,
   }) {
     final theme = Theme.of(context);
-    final netWorth = operationalTotal + savingsTotal;
+    final netWorth = operationalTotal + savingsTotal + stockTotal;
     final positiveOp = operationalTotal > 0 ? operationalTotal : 0;
     final positiveSav = savingsTotal > 0 ? savingsTotal : 0;
-    final denom = positiveOp + positiveSav;
+    final positiveStock = stockTotal > 0 ? stockTotal : 0;
+    final denom = positiveOp + positiveSav + positiveStock;
 
     return Card(
       child: Padding(
@@ -144,7 +160,7 @@ class WalletsScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Total Aset Likuid', style: theme.textTheme.bodySmall),
+                Text('Total Kekayaan Bersih', style: theme.textTheme.bodySmall),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
@@ -152,7 +168,9 @@ class WalletsScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '$walletCount dompet aktif',
+                    stockCount > 0
+                        ? '$walletCount dompet · $stockCount saham'
+                        : '$walletCount dompet aktif',
                     style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
                   ),
                 ),
@@ -180,29 +198,39 @@ class WalletsScreen extends ConsumerWidget {
                           flex: positiveOp,
                           child: Container(color: theme.colorScheme.primary),
                         ),
-                      if (positiveOp > 0 && positiveSav > 0)
+                      if (positiveOp > 0 && (positiveSav > 0 || positiveStock > 0))
                         const SizedBox(width: 2),
                       if (positiveSav > 0)
                         Expanded(
                           flex: positiveSav,
                           child: Container(
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                           ),
+                        ),
+                      if (positiveSav > 0 && positiveStock > 0)
+                        const SizedBox(width: 2),
+                      if (positiveStock > 0)
+                        Expanded(
+                          flex: positiveStock,
+                          child: Container(color: AppTheme.statusGreen),
                         ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
                 children: [
                   _legendDot(context, theme.colorScheme.primary, 'Operasional'),
-                  const SizedBox(width: 16),
                   _legendDot(
                     context,
-                    theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                    theme.colorScheme.onSurface.withValues(alpha: 0.45),
                     'Tabungan',
                   ),
+                  if (positiveStock > 0)
+                    _legendDot(context, AppTheme.statusGreen, 'Saham IDX'),
                 ],
               ),
             ],
@@ -210,6 +238,463 @@ class WalletsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildStockPortfolioSection(
+    BuildContext context,
+    PortfolioSummary portfolio,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    final pnlPositive = portfolio.totalUnrealizedPnl >= 0;
+    final pnlColor = pnlPositive ? AppTheme.statusGreen : AppTheme.statusRed;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Portofolio Saham (IDX)',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (portfolio.valuations.isNotEmpty)
+              IconButton(
+                tooltip: 'Refresh harga pasar IDX',
+                onPressed: _refreshingPrices
+                    ? null
+                    : () => _refreshStockPrices(portfolio),
+                icon: _refreshingPrices
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 18),
+              ),
+            TextButton.icon(
+              onPressed: () => _showBuyStockDialog(context),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Saham'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (portfolio.valuations.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Column(
+                children: [
+                  const ChartDraftIllustration(size: 80),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Belum ada portofolio saham',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Catat saham IDX (lot & avg price). Masuk total kekayaan tanpa mengganggu jatah harian.',
+                    style: theme.textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => _showBuyStockDialog(context),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Tambah Saham Pertama'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else ...[
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Nilai Pasar Porto', style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          CurrencyFormatter.formatIdr(
+                            portfolio.totalMarketValue,
+                            hidden: hideBalance,
+                          ),
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: pnlColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          CurrencyFormatter.formatIdr(
+                            portfolio.totalUnrealizedPnl,
+                            showSign: true,
+                            hidden: hideBalance,
+                          ),
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: pnlColor,
+                          ),
+                        ),
+                        Text(
+                          '${pnlPositive ? '+' : ''}${portfolio.totalUnrealizedPnlPercent.toStringAsFixed(2)}%',
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: pnlColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          for (final val in portfolio.valuations)
+            _buildStockHoldingCard(context, val, hideBalance),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStockHoldingCard(
+    BuildContext context,
+    StockValuation val,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    final h = val.holding;
+    final pnlPos = val.unrealizedPnl >= 0;
+    final pnlColor = pnlPos ? AppTheme.statusGreen : AppTheme.statusRed;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                h.ticker,
+                style: AppTheme.tabularNumber.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                  color: theme.colorScheme.onPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    h.name.isNotEmpty ? h.name : '${h.ticker}.JK',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${h.lots} lot · Avg ${CurrencyFormatter.formatIdr(h.averagePrice)} · Last ${CurrencyFormatter.formatIdr(h.lastPrice)}',
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  CurrencyFormatter.formatIdr(val.marketValue, hidden: hideBalance),
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${pnlPos ? '+' : ''}${val.unrealizedPnlPercent.toStringAsFixed(1)}%',
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: pnlColor,
+                  ),
+                ),
+              ],
+            ),
+            PopupMenuButton<String>(
+              icon: Icon(
+                Icons.more_vert,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              onSelected: (action) async {
+                switch (action) {
+                  case 'buy':
+                    await _showBuyStockDialog(context, presetTicker: h.ticker, presetName: h.name);
+                  case 'sell':
+                    await _showSellStockDialog(context, h);
+                  case 'price':
+                    await _showUpdateStockPriceDialog(context, h);
+                  case 'delete':
+                    await ref.read(stockPortfolioRepositoryProvider).deleteHolding(h.id);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'buy', child: Text('Tambah beli (Avg)')),
+                PopupMenuItem(value: 'sell', child: Text('Jual sebagian / semua')),
+                PopupMenuItem(value: 'price', child: Text('Update harga manual')),
+                PopupMenuItem(value: 'delete', child: Text('Hapus emiten')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _refreshStockPrices(PortfolioSummary portfolio) async {
+    setState(() => _refreshingPrices = true);
+    try {
+      final tickers = portfolio.valuations.map((v) => v.holding.ticker).toList();
+      final fetched = await ref.read(stockPriceServiceProvider).fetchPrices(tickers);
+      final updated = await ref
+          .read(stockPortfolioRepositoryProvider)
+          .updatePricesByTicker(fetched);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            updated > 0
+                ? 'Harga $updated emiten IDX diperbarui.'
+                : 'Gagal mengambil harga pasar (offline / dibatasi). Harga lokal dipertahankan.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _refreshingPrices = false);
+    }
+  }
+
+  Future<void> _showBuyStockDialog(
+    BuildContext context, {
+    String presetTicker = '',
+    String presetName = '',
+  }) async {
+    final tickerCtrl = TextEditingController(text: presetTicker);
+    final nameCtrl = TextEditingController(text: presetName);
+    final lotsCtrl = TextEditingController(text: '1');
+    final priceCtrl = TextEditingController();
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(presetTicker.isEmpty ? 'Tambah Saham IDX' : 'Tambah Beli $presetTicker'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: tickerCtrl,
+                textCapitalization: TextCapitalization.characters,
+                enabled: presetTicker.isEmpty,
+                decoration: const InputDecoration(
+                  labelText: 'Kode Emiten (mis. BBCA, BBRI, TLKM)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Perusahaan (Opsional)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: lotsCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Jumlah Lot (1 lot = 100 lembar)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: priceCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Harga Beli per Lembar (Rp)',
+                  hintText: 'Contoh: 9500',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final ticker = tickerCtrl.text.trim();
+                final lots = int.tryParse(lotsCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                final price = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                if (ticker.isEmpty || lots <= 0 || price <= 0) return;
+                await ref.read(stockPortfolioRepositoryProvider).buyStock(
+                  ticker: ticker,
+                  name: nameCtrl.text.trim(),
+                  lots: lots,
+                  pricePerShare: price,
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      tickerCtrl.dispose();
+      nameCtrl.dispose();
+      lotsCtrl.dispose();
+      priceCtrl.dispose();
+    }
+  }
+
+  Future<void> _showSellStockDialog(BuildContext context, StockHolding holding) async {
+    final lotsCtrl = TextEditingController(text: holding.lots.toString());
+    final priceCtrl = TextEditingController(text: holding.lastPrice.toString());
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Jual ${holding.ticker}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: lotsCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Jumlah Lot Dijual (maks. ${holding.lots} lot)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: priceCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Harga Jual per Lembar (Rp)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final lots = int.tryParse(lotsCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                final price = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                if (lots <= 0 || lots > holding.lots) return;
+                await ref.read(stockPortfolioRepositoryProvider).sellStock(
+                  holdingId: holding.id,
+                  lots: lots,
+                  sellPrice: price > 0 ? price : null,
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Catat Jual'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      lotsCtrl.dispose();
+      priceCtrl.dispose();
+    }
+  }
+
+  Future<void> _showUpdateStockPriceDialog(
+    BuildContext context,
+    StockHolding holding,
+  ) async {
+    final priceCtrl = TextEditingController(text: holding.lastPrice.toString());
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Update Harga ${holding.ticker}'),
+          content: TextField(
+            controller: priceCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Harga Pasar Terakhir (Rp / lembar)',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final price = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                if (price <= 0) return;
+                await ref.read(stockPortfolioRepositoryProvider).updatePrice(
+                  holdingId: holding.id,
+                  pricePerShare: price,
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              },
+              child: const Text('Perbarui'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      priceCtrl.dispose();
+    }
   }
 
   Widget _legendDot(BuildContext context, Color color, String label) {

@@ -2876,6 +2876,517 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRule> {
   }
 }
 
+class $StockHoldingsTable extends StockHoldings
+    with TableInfo<$StockHoldingsTable, StockHolding> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockHoldingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _tickerMeta = const VerificationMeta('ticker');
+  @override
+  late final GeneratedColumn<String> ticker = GeneratedColumn<String>(
+    'ticker',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _lotsMeta = const VerificationMeta('lots');
+  @override
+  late final GeneratedColumn<int> lots = GeneratedColumn<int>(
+    'lots',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _averagePriceMeta = const VerificationMeta(
+    'averagePrice',
+  );
+  @override
+  late final GeneratedColumn<int> averagePrice = GeneratedColumn<int>(
+    'average_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPriceMeta = const VerificationMeta(
+    'lastPrice',
+  );
+  @override
+  late final GeneratedColumn<int> lastPrice = GeneratedColumn<int>(
+    'last_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPriceUpdatedAtMeta =
+      const VerificationMeta('lastPriceUpdatedAt');
+  @override
+  late final GeneratedColumn<DateTime> lastPriceUpdatedAt =
+      GeneratedColumn<DateTime>(
+        'last_price_updated_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ticker,
+    name,
+    lots,
+    averagePrice,
+    lastPrice,
+    lastPriceUpdatedAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_holdings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StockHolding> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('ticker')) {
+      context.handle(
+        _tickerMeta,
+        ticker.isAcceptableOrUnknown(data['ticker']!, _tickerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tickerMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('lots')) {
+      context.handle(
+        _lotsMeta,
+        lots.isAcceptableOrUnknown(data['lots']!, _lotsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lotsMeta);
+    }
+    if (data.containsKey('average_price')) {
+      context.handle(
+        _averagePriceMeta,
+        averagePrice.isAcceptableOrUnknown(
+          data['average_price']!,
+          _averagePriceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_averagePriceMeta);
+    }
+    if (data.containsKey('last_price')) {
+      context.handle(
+        _lastPriceMeta,
+        lastPrice.isAcceptableOrUnknown(data['last_price']!, _lastPriceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lastPriceMeta);
+    }
+    if (data.containsKey('last_price_updated_at')) {
+      context.handle(
+        _lastPriceUpdatedAtMeta,
+        lastPriceUpdatedAt.isAcceptableOrUnknown(
+          data['last_price_updated_at']!,
+          _lastPriceUpdatedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StockHolding map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockHolding(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      ticker: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticker'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      lots: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}lots'],
+      )!,
+      averagePrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}average_price'],
+      )!,
+      lastPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_price'],
+      )!,
+      lastPriceUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_price_updated_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $StockHoldingsTable createAlias(String alias) {
+    return $StockHoldingsTable(attachedDatabase, alias);
+  }
+}
+
+class StockHolding extends DataClass implements Insertable<StockHolding> {
+  final int id;
+  final String ticker;
+  final String name;
+  final int lots;
+  final int averagePrice;
+  final int lastPrice;
+  final DateTime? lastPriceUpdatedAt;
+  final DateTime createdAt;
+  const StockHolding({
+    required this.id,
+    required this.ticker,
+    required this.name,
+    required this.lots,
+    required this.averagePrice,
+    required this.lastPrice,
+    this.lastPriceUpdatedAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['ticker'] = Variable<String>(ticker);
+    map['name'] = Variable<String>(name);
+    map['lots'] = Variable<int>(lots);
+    map['average_price'] = Variable<int>(averagePrice);
+    map['last_price'] = Variable<int>(lastPrice);
+    if (!nullToAbsent || lastPriceUpdatedAt != null) {
+      map['last_price_updated_at'] = Variable<DateTime>(lastPriceUpdatedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  StockHoldingsCompanion toCompanion(bool nullToAbsent) {
+    return StockHoldingsCompanion(
+      id: Value(id),
+      ticker: Value(ticker),
+      name: Value(name),
+      lots: Value(lots),
+      averagePrice: Value(averagePrice),
+      lastPrice: Value(lastPrice),
+      lastPriceUpdatedAt: lastPriceUpdatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastPriceUpdatedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory StockHolding.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockHolding(
+      id: serializer.fromJson<int>(json['id']),
+      ticker: serializer.fromJson<String>(json['ticker']),
+      name: serializer.fromJson<String>(json['name']),
+      lots: serializer.fromJson<int>(json['lots']),
+      averagePrice: serializer.fromJson<int>(json['averagePrice']),
+      lastPrice: serializer.fromJson<int>(json['lastPrice']),
+      lastPriceUpdatedAt: serializer.fromJson<DateTime?>(
+        json['lastPriceUpdatedAt'],
+      ),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'ticker': serializer.toJson<String>(ticker),
+      'name': serializer.toJson<String>(name),
+      'lots': serializer.toJson<int>(lots),
+      'averagePrice': serializer.toJson<int>(averagePrice),
+      'lastPrice': serializer.toJson<int>(lastPrice),
+      'lastPriceUpdatedAt': serializer.toJson<DateTime?>(lastPriceUpdatedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  StockHolding copyWith({
+    int? id,
+    String? ticker,
+    String? name,
+    int? lots,
+    int? averagePrice,
+    int? lastPrice,
+    Value<DateTime?> lastPriceUpdatedAt = const Value.absent(),
+    DateTime? createdAt,
+  }) => StockHolding(
+    id: id ?? this.id,
+    ticker: ticker ?? this.ticker,
+    name: name ?? this.name,
+    lots: lots ?? this.lots,
+    averagePrice: averagePrice ?? this.averagePrice,
+    lastPrice: lastPrice ?? this.lastPrice,
+    lastPriceUpdatedAt: lastPriceUpdatedAt.present
+        ? lastPriceUpdatedAt.value
+        : this.lastPriceUpdatedAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  StockHolding copyWithCompanion(StockHoldingsCompanion data) {
+    return StockHolding(
+      id: data.id.present ? data.id.value : this.id,
+      ticker: data.ticker.present ? data.ticker.value : this.ticker,
+      name: data.name.present ? data.name.value : this.name,
+      lots: data.lots.present ? data.lots.value : this.lots,
+      averagePrice: data.averagePrice.present
+          ? data.averagePrice.value
+          : this.averagePrice,
+      lastPrice: data.lastPrice.present ? data.lastPrice.value : this.lastPrice,
+      lastPriceUpdatedAt: data.lastPriceUpdatedAt.present
+          ? data.lastPriceUpdatedAt.value
+          : this.lastPriceUpdatedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockHolding(')
+          ..write('id: $id, ')
+          ..write('ticker: $ticker, ')
+          ..write('name: $name, ')
+          ..write('lots: $lots, ')
+          ..write('averagePrice: $averagePrice, ')
+          ..write('lastPrice: $lastPrice, ')
+          ..write('lastPriceUpdatedAt: $lastPriceUpdatedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    ticker,
+    name,
+    lots,
+    averagePrice,
+    lastPrice,
+    lastPriceUpdatedAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockHolding &&
+          other.id == this.id &&
+          other.ticker == this.ticker &&
+          other.name == this.name &&
+          other.lots == this.lots &&
+          other.averagePrice == this.averagePrice &&
+          other.lastPrice == this.lastPrice &&
+          other.lastPriceUpdatedAt == this.lastPriceUpdatedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class StockHoldingsCompanion extends UpdateCompanion<StockHolding> {
+  final Value<int> id;
+  final Value<String> ticker;
+  final Value<String> name;
+  final Value<int> lots;
+  final Value<int> averagePrice;
+  final Value<int> lastPrice;
+  final Value<DateTime?> lastPriceUpdatedAt;
+  final Value<DateTime> createdAt;
+  const StockHoldingsCompanion({
+    this.id = const Value.absent(),
+    this.ticker = const Value.absent(),
+    this.name = const Value.absent(),
+    this.lots = const Value.absent(),
+    this.averagePrice = const Value.absent(),
+    this.lastPrice = const Value.absent(),
+    this.lastPriceUpdatedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  StockHoldingsCompanion.insert({
+    this.id = const Value.absent(),
+    required String ticker,
+    this.name = const Value.absent(),
+    required int lots,
+    required int averagePrice,
+    required int lastPrice,
+    this.lastPriceUpdatedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : ticker = Value(ticker),
+       lots = Value(lots),
+       averagePrice = Value(averagePrice),
+       lastPrice = Value(lastPrice);
+  static Insertable<StockHolding> custom({
+    Expression<int>? id,
+    Expression<String>? ticker,
+    Expression<String>? name,
+    Expression<int>? lots,
+    Expression<int>? averagePrice,
+    Expression<int>? lastPrice,
+    Expression<DateTime>? lastPriceUpdatedAt,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ticker != null) 'ticker': ticker,
+      if (name != null) 'name': name,
+      if (lots != null) 'lots': lots,
+      if (averagePrice != null) 'average_price': averagePrice,
+      if (lastPrice != null) 'last_price': lastPrice,
+      if (lastPriceUpdatedAt != null)
+        'last_price_updated_at': lastPriceUpdatedAt,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  StockHoldingsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? ticker,
+    Value<String>? name,
+    Value<int>? lots,
+    Value<int>? averagePrice,
+    Value<int>? lastPrice,
+    Value<DateTime?>? lastPriceUpdatedAt,
+    Value<DateTime>? createdAt,
+  }) {
+    return StockHoldingsCompanion(
+      id: id ?? this.id,
+      ticker: ticker ?? this.ticker,
+      name: name ?? this.name,
+      lots: lots ?? this.lots,
+      averagePrice: averagePrice ?? this.averagePrice,
+      lastPrice: lastPrice ?? this.lastPrice,
+      lastPriceUpdatedAt: lastPriceUpdatedAt ?? this.lastPriceUpdatedAt,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (ticker.present) {
+      map['ticker'] = Variable<String>(ticker.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (lots.present) {
+      map['lots'] = Variable<int>(lots.value);
+    }
+    if (averagePrice.present) {
+      map['average_price'] = Variable<int>(averagePrice.value);
+    }
+    if (lastPrice.present) {
+      map['last_price'] = Variable<int>(lastPrice.value);
+    }
+    if (lastPriceUpdatedAt.present) {
+      map['last_price_updated_at'] = Variable<DateTime>(
+        lastPriceUpdatedAt.value,
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockHoldingsCompanion(')
+          ..write('id: $id, ')
+          ..write('ticker: $ticker, ')
+          ..write('name: $name, ')
+          ..write('lots: $lots, ')
+          ..write('averagePrice: $averagePrice, ')
+          ..write('lastPrice: $lastPrice, ')
+          ..write('lastPriceUpdatedAt: $lastPriceUpdatedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2883,6 +3394,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
+  late final $StockHoldingsTable stockHoldings = $StockHoldingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2892,6 +3404,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     transactions,
     recurringRules,
+    stockHoldings,
   ];
 }
 
@@ -4236,6 +4749,261 @@ typedef $$RecurringRulesTableProcessedTableManager =
       RecurringRule,
       PrefetchHooks Function()
     >;
+typedef $$StockHoldingsTableCreateCompanionBuilder =
+    StockHoldingsCompanion Function({
+      Value<int> id,
+      required String ticker,
+      Value<String> name,
+      required int lots,
+      required int averagePrice,
+      required int lastPrice,
+      Value<DateTime?> lastPriceUpdatedAt,
+      Value<DateTime> createdAt,
+    });
+typedef $$StockHoldingsTableUpdateCompanionBuilder =
+    StockHoldingsCompanion Function({
+      Value<int> id,
+      Value<String> ticker,
+      Value<String> name,
+      Value<int> lots,
+      Value<int> averagePrice,
+      Value<int> lastPrice,
+      Value<DateTime?> lastPriceUpdatedAt,
+      Value<DateTime> createdAt,
+    });
+
+class $$StockHoldingsTableFilterComposer
+    extends Composer<_$AppDatabase, $StockHoldingsTable> {
+  $$StockHoldingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ticker => $composableBuilder(
+    column: $table.ticker,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lots => $composableBuilder(
+    column: $table.lots,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get averagePrice => $composableBuilder(
+    column: $table.averagePrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPrice => $composableBuilder(
+    column: $table.lastPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastPriceUpdatedAt => $composableBuilder(
+    column: $table.lastPriceUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StockHoldingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $StockHoldingsTable> {
+  $$StockHoldingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticker => $composableBuilder(
+    column: $table.ticker,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lots => $composableBuilder(
+    column: $table.lots,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get averagePrice => $composableBuilder(
+    column: $table.averagePrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastPrice => $composableBuilder(
+    column: $table.lastPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastPriceUpdatedAt => $composableBuilder(
+    column: $table.lastPriceUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StockHoldingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StockHoldingsTable> {
+  $$StockHoldingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ticker =>
+      $composableBuilder(column: $table.ticker, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get lots =>
+      $composableBuilder(column: $table.lots, builder: (column) => column);
+
+  GeneratedColumn<int> get averagePrice => $composableBuilder(
+    column: $table.averagePrice,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastPrice =>
+      $composableBuilder(column: $table.lastPrice, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastPriceUpdatedAt => $composableBuilder(
+    column: $table.lastPriceUpdatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$StockHoldingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StockHoldingsTable,
+          StockHolding,
+          $$StockHoldingsTableFilterComposer,
+          $$StockHoldingsTableOrderingComposer,
+          $$StockHoldingsTableAnnotationComposer,
+          $$StockHoldingsTableCreateCompanionBuilder,
+          $$StockHoldingsTableUpdateCompanionBuilder,
+          (
+            StockHolding,
+            BaseReferences<_$AppDatabase, $StockHoldingsTable, StockHolding>,
+          ),
+          StockHolding,
+          PrefetchHooks Function()
+        > {
+  $$StockHoldingsTableTableManager(_$AppDatabase db, $StockHoldingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StockHoldingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StockHoldingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StockHoldingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> ticker = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> lots = const Value.absent(),
+                Value<int> averagePrice = const Value.absent(),
+                Value<int> lastPrice = const Value.absent(),
+                Value<DateTime?> lastPriceUpdatedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => StockHoldingsCompanion(
+                id: id,
+                ticker: ticker,
+                name: name,
+                lots: lots,
+                averagePrice: averagePrice,
+                lastPrice: lastPrice,
+                lastPriceUpdatedAt: lastPriceUpdatedAt,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String ticker,
+                Value<String> name = const Value.absent(),
+                required int lots,
+                required int averagePrice,
+                required int lastPrice,
+                Value<DateTime?> lastPriceUpdatedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => StockHoldingsCompanion.insert(
+                id: id,
+                ticker: ticker,
+                name: name,
+                lots: lots,
+                averagePrice: averagePrice,
+                lastPrice: lastPrice,
+                lastPriceUpdatedAt: lastPriceUpdatedAt,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StockHoldingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StockHoldingsTable,
+      StockHolding,
+      $$StockHoldingsTableFilterComposer,
+      $$StockHoldingsTableOrderingComposer,
+      $$StockHoldingsTableAnnotationComposer,
+      $$StockHoldingsTableCreateCompanionBuilder,
+      $$StockHoldingsTableUpdateCompanionBuilder,
+      (
+        StockHolding,
+        BaseReferences<_$AppDatabase, $StockHoldingsTable, StockHolding>,
+      ),
+      StockHolding,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4248,4 +5016,6 @@ class $AppDatabaseManager {
       $$TransactionsTableTableManager(_db, _db.transactions);
   $$RecurringRulesTableTableManager get recurringRules =>
       $$RecurringRulesTableTableManager(_db, _db.recurringRules);
+  $$StockHoldingsTableTableManager get stockHoldings =>
+      $$StockHoldingsTableTableManager(_db, _db.stockHoldings);
 }

@@ -62,6 +62,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   bool _isReceivable = false;
   bool _isSaving = false;
   bool _isParsing = false;
+  bool _isListening = false;
+  String? _speechStatus;
 
   final _titleController = TextEditingController();
   final _noteController = TextEditingController();
@@ -113,6 +115,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   @override
   void dispose() {
+    if (_isListening) {
+      ref.read(speechInputServiceProvider).stopListening();
+    }
     _titleController.dispose();
     _noteController.dispose();
     _adminFeeController.dispose();
@@ -526,17 +531,70 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Widget _buildAiForm(List<Account> accounts, List<Category> categories) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
           controller: _aiInputController,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Ketik transaksi bahasa sehari-hari',
+          decoration: InputDecoration(
+            labelText: 'Ketik atau ucapkan transaksi',
             hintText: 'Contoh: Beli pertalite 30rb tunai dan es teh 5rb qris bca',
+            suffixIcon: IconButton(
+              key: const Key('speech_to_ai_mic_button'),
+              tooltip: _isListening ? 'Hentikan suara' : 'Rekam suara (Speech-to-AI)',
+              onPressed: _isParsing
+                  ? null
+                  : () => _toggleSpeechToAi(accounts, categories),
+              icon: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: _isListening
+                      ? AppTheme.statusRed
+                      : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _isListening ? Icons.stop_rounded : Icons.mic_none_rounded,
+                  size: 19,
+                  color: _isListening ? Colors.white : theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
           ),
         ),
+        if (_isListening || _speechStatus != null) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              if (_isListening) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: AppTheme.statusRed,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  _isListening
+                      ? 'Mendengarkan (Bahasa Indonesia)... selesai bicara otomatis dianalisis AI'
+                      : _speechStatus!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _isListening
+                        ? AppTheme.statusRed
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
@@ -557,18 +615,36 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ],
         ),
         const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: _isParsing
-              ? null
-              : () => _runHybridParse(_aiInputController.text, accounts, categories),
-          icon: _isParsing
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                )
-              : const Icon(Icons.auto_awesome),
-          label: Text(_isParsing ? 'Memproses...' : 'Analisis Transaksi'),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _isParsing
+                    ? null
+                    : () => _runHybridParse(_aiInputController.text, accounts, categories),
+                icon: _isParsing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.auto_awesome),
+                label: Text(_isParsing ? 'Memproses...' : 'Analisis Transaksi'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              onPressed: _isParsing
+                  ? null
+                  : () => _toggleSpeechToAi(accounts, categories),
+              icon: Icon(
+                _isListening ? Icons.stop_rounded : Icons.mic_none_rounded,
+                size: 18,
+                color: _isListening ? AppTheme.statusRed : null,
+              ),
+              label: Text(_isListening ? 'Stop' : 'Suara'),
+            ),
+          ],
         ),
         if (_aiResult != null) ...[
           const SizedBox(height: 14),
@@ -576,6 +652,66 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ],
       ],
     );
+  }
+
+  Future<void> _toggleSpeechToAi(
+    List<Account> accounts,
+    List<Category> categories,
+  ) async {
+    final speech = ref.read(speechInputServiceProvider);
+    if (_isListening) {
+      await speech.stopListening();
+      if (!mounted) return;
+      setState(() => _isListening = false);
+      if (_aiInputController.text.trim().isNotEmpty) {
+        await _runHybridParse(_aiInputController.text, accounts, categories);
+      }
+      return;
+    }
+
+    setState(() {
+      _isListening = true;
+      _speechStatus = null;
+    });
+
+    final started = await speech.startListening(
+      onResult: (words, isFinal) {
+        if (!mounted) return;
+        setState(() {
+          _aiInputController.text = words;
+          _aiInputController.selection = TextSelection.fromPosition(
+            TextPosition(offset: words.length),
+          );
+        });
+        if (isFinal) {
+          setState(() => _isListening = false);
+          if (words.trim().isNotEmpty) {
+            _runHybridParse(words, accounts, categories);
+          }
+        }
+      },
+      onStatus: (status) {
+        if (!mounted) return;
+        if (status == 'done' || status == 'notListening') {
+          setState(() => _isListening = false);
+        }
+      },
+      onError: (err) {
+        if (!mounted) return;
+        setState(() {
+          _isListening = false;
+          _speechStatus = 'Mikrofon tidak tersedia / izin ditolak ($err)';
+        });
+      },
+    );
+
+    if (!started && mounted) {
+      setState(() {
+        _isListening = false;
+        _speechStatus =
+            'Izin mikrofon belum aktif atau perangkat tidak mendukung Speech-to-Text.';
+      });
+    }
   }
 
   Widget _buildOcrForm(List<Account> accounts, List<Category> categories) {

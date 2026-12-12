@@ -95,3 +95,15 @@ class RecurringRules extends Table {
     'FOREIGN KEY (category_id) REFERENCES categories(id)',
   ];
 }
+
+@DataClassName('StockHolding')
+class StockHoldings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get ticker => text().unique()();
+  TextColumn get name => text().withDefault(const Constant(''))();
+  IntColumn get lots => integer()();
+  IntColumn get averagePrice => integer()();
+  IntColumn get lastPrice => integer()();
+  DateTimeColumn get lastPriceUpdatedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}

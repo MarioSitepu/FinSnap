@@ -1,10 +1,13 @@
 import 'package:finance_app/data/ai/gemini_insights_service.dart';
 import 'package:finance_app/data/ai/gemini_parser_service.dart';
 import 'package:finance_app/data/ai/ocr_receipt_service.dart';
+import 'package:finance_app/data/ai/speech_input_service.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
+import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
 import 'package:finance_app/data/security/pin_lock_service.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
+import 'package:finance_app/data/services/stock_price_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/domain/budget/payday_cycle.dart';
@@ -27,6 +30,29 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 final ledgerRepositoryProvider = Provider<LedgerRepository>((ref) {
   return LedgerRepository(ref.watch(appDatabaseProvider));
+});
+
+final stockPortfolioRepositoryProvider = Provider<StockPortfolioRepository>((ref) {
+  return StockPortfolioRepository(ref.watch(appDatabaseProvider));
+});
+
+final stockPriceServiceProvider = Provider<StockPriceService>((ref) {
+  final service = StockPriceService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final speechInputServiceProvider = Provider<SpeechInputService>((ref) {
+  return SpeechInputService();
+});
+
+final stockHoldingsProvider = StreamProvider<List<StockHolding>>((ref) {
+  return ref.watch(stockPortfolioRepositoryProvider).watchHoldings();
+});
+
+final stockPortfolioSummaryProvider = Provider<PortfolioSummary>((ref) {
+  final holdings = ref.watch(stockHoldingsProvider).valueOrNull ?? const [];
+  return PortfolioSummary.fromHoldings(holdings);
 });
 
 final recurringSchedulerProvider = Provider<RecurringSchedulerService>((ref) {
