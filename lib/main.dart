@@ -84,6 +84,7 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
         .runCatchUp(DateTime.now());
     await AndroidWidgetService.syncFromDatabase(db);
     await AndroidWidgetService.initializeMidnightWorker();
+    await ref.read(receiptQueueServiceProvider).resumePending();
 
     final initialIntent = await _intentRouter.consumeInitialIntent();
     _intentSub = _intentRouter.intentStream.listen(_handleIntentAction);
@@ -105,21 +106,33 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
       _pendingIntent = action;
       return;
     }
-    if (action.sharedImagePath != null &&
-        action.sharedImagePath == _lastHandledImagePath) {
+    if (action.sharedImagePath != null) {
+      if (action.sharedImagePath == _lastHandledImagePath) {
+        return;
+      }
+      _lastHandledImagePath = action.sharedImagePath;
+      // Persist shared image in SQLite immediately and process OCR + AI in background.
+      await ref.read(receiptQueueServiceProvider).enqueueReceipt(action.sharedImagePath!);
+      final ctx = _navigatorKey.currentState?.overlay?.context;
+      if (ctx != null && ctx.mounted) {
+        ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Struk disimpan! Sedang diproses di latar belakang — cek di Beranda.',
+            ),
+          ),
+        );
+      }
       return;
     }
+
     final ctx = _navigatorKey.currentState?.overlay?.context;
     if (ctx == null || !ctx.mounted || _isQuickEntryOpen) return;
     _isQuickEntryOpen = true;
-    if (action.sharedImagePath != null) {
-      _lastHandledImagePath = action.sharedImagePath;
-    }
     try {
       await showQuickEntrySheet(
         ctx,
         initialMode: action.mode,
-        initialSharedImagePath: action.sharedImagePath,
       );
     } finally {
       _isQuickEntryOpen = false;

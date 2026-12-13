@@ -6,6 +6,7 @@ import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
 import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
 import 'package:finance_app/data/security/pin_lock_service.dart';
+import 'package:finance_app/data/services/receipt_queue_service.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
 import 'package:finance_app/data/services/stock_price_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
@@ -118,6 +119,39 @@ final ocrReceiptServiceProvider = Provider<OcrReceiptService>((ref) {
   final service = OcrReceiptService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Background receipt parser with a generous 20s timeout for multi-line OCR text.
+final receiptQueueServiceProvider = Provider<ReceiptQueueService>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  final bgParser = GeminiParserService(
+    timeout: const Duration(seconds: 20),
+    apiKeyLoader: () async {
+      if (kBundledAiApiKey.trim().isNotEmpty) return kBundledAiApiKey.trim();
+      return storage.read(key: kSecureGeminiApiKey);
+    },
+    proxyUrlLoader: () async {
+      if (kBundledAiProxyUrl.trim().isNotEmpty) return kBundledAiProxyUrl.trim();
+      return storage.read(key: kSecureGeminiProxyUrl);
+    },
+  );
+  ref.onDispose(bgParser.dispose);
+
+  return ReceiptQueueService(
+    db: ref.watch(appDatabaseProvider),
+    ledgerRepo: ref.watch(ledgerRepositoryProvider),
+    ocrRunner: (path) => ref.read(ocrReceiptServiceProvider).extractFromImagePath(path),
+    aiRunner: (rawText, {required accountNames, required categoryNames}) =>
+        bgParser.parseText(
+          rawText,
+          accountNames: accountNames,
+          categoryNames: categoryNames,
+        ),
+  );
+});
+
+final pendingReceiptsProvider = StreamProvider<List<PendingReceipt>>((ref) {
+  return ref.watch(receiptQueueServiceProvider).watchQueue();
 });
 
 /// Optional callback invoked after any ledger mutation (used by Android Widget sync).

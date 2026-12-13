@@ -3387,6 +3387,534 @@ class StockHoldingsCompanion extends UpdateCompanion<StockHolding> {
   }
 }
 
+class $PendingReceiptsTable extends PendingReceipts
+    with TableInfo<$PendingReceiptsTable, PendingReceipt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReceiptQueueStatus, String>
+  status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  ).withConverter<ReceiptQueueStatus>($PendingReceiptsTable.$converterstatus);
+  static const VerificationMeta _ocrRawTextMeta = const VerificationMeta(
+    'ocrRawText',
+  );
+  @override
+  late final GeneratedColumn<String> ocrRawText = GeneratedColumn<String>(
+    'ocr_raw_text',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _parsedJsonMeta = const VerificationMeta(
+    'parsedJson',
+  );
+  @override
+  late final GeneratedColumn<String> parsedJson = GeneratedColumn<String>(
+    'parsed_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _parseSourceMeta = const VerificationMeta(
+    'parseSource',
+  );
+  @override
+  late final GeneratedColumn<String> parseSource = GeneratedColumn<String>(
+    'parse_source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    imagePath,
+    status,
+    ocrRawText,
+    parsedJson,
+    parseSource,
+    errorMessage,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_receipts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingReceipt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_imagePathMeta);
+    }
+    if (data.containsKey('ocr_raw_text')) {
+      context.handle(
+        _ocrRawTextMeta,
+        ocrRawText.isAcceptableOrUnknown(
+          data['ocr_raw_text']!,
+          _ocrRawTextMeta,
+        ),
+      );
+    }
+    if (data.containsKey('parsed_json')) {
+      context.handle(
+        _parsedJsonMeta,
+        parsedJson.isAcceptableOrUnknown(data['parsed_json']!, _parsedJsonMeta),
+      );
+    }
+    if (data.containsKey('parse_source')) {
+      context.handle(
+        _parseSourceMeta,
+        parseSource.isAcceptableOrUnknown(
+          data['parse_source']!,
+          _parseSourceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PendingReceipt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingReceipt(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      )!,
+      status: $PendingReceiptsTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      ocrRawText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ocr_raw_text'],
+      ),
+      parsedJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parsed_json'],
+      ),
+      parseSource: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parse_source'],
+      ),
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PendingReceiptsTable createAlias(String alias) {
+    return $PendingReceiptsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ReceiptQueueStatus, String, String>
+  $converterstatus = const EnumNameConverter<ReceiptQueueStatus>(
+    ReceiptQueueStatus.values,
+  );
+}
+
+class PendingReceipt extends DataClass implements Insertable<PendingReceipt> {
+  final int id;
+  final String imagePath;
+  final ReceiptQueueStatus status;
+  final String? ocrRawText;
+  final String? parsedJson;
+  final String? parseSource;
+  final String? errorMessage;
+  final DateTime createdAt;
+  const PendingReceipt({
+    required this.id,
+    required this.imagePath,
+    required this.status,
+    this.ocrRawText,
+    this.parsedJson,
+    this.parseSource,
+    this.errorMessage,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['image_path'] = Variable<String>(imagePath);
+    {
+      map['status'] = Variable<String>(
+        $PendingReceiptsTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || ocrRawText != null) {
+      map['ocr_raw_text'] = Variable<String>(ocrRawText);
+    }
+    if (!nullToAbsent || parsedJson != null) {
+      map['parsed_json'] = Variable<String>(parsedJson);
+    }
+    if (!nullToAbsent || parseSource != null) {
+      map['parse_source'] = Variable<String>(parseSource);
+    }
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PendingReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return PendingReceiptsCompanion(
+      id: Value(id),
+      imagePath: Value(imagePath),
+      status: Value(status),
+      ocrRawText: ocrRawText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrRawText),
+      parsedJson: parsedJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parsedJson),
+      parseSource: parseSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parseSource),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PendingReceipt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingReceipt(
+      id: serializer.fromJson<int>(json['id']),
+      imagePath: serializer.fromJson<String>(json['imagePath']),
+      status: $PendingReceiptsTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      ocrRawText: serializer.fromJson<String?>(json['ocrRawText']),
+      parsedJson: serializer.fromJson<String?>(json['parsedJson']),
+      parseSource: serializer.fromJson<String?>(json['parseSource']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'imagePath': serializer.toJson<String>(imagePath),
+      'status': serializer.toJson<String>(
+        $PendingReceiptsTable.$converterstatus.toJson(status),
+      ),
+      'ocrRawText': serializer.toJson<String?>(ocrRawText),
+      'parsedJson': serializer.toJson<String?>(parsedJson),
+      'parseSource': serializer.toJson<String?>(parseSource),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PendingReceipt copyWith({
+    int? id,
+    String? imagePath,
+    ReceiptQueueStatus? status,
+    Value<String?> ocrRawText = const Value.absent(),
+    Value<String?> parsedJson = const Value.absent(),
+    Value<String?> parseSource = const Value.absent(),
+    Value<String?> errorMessage = const Value.absent(),
+    DateTime? createdAt,
+  }) => PendingReceipt(
+    id: id ?? this.id,
+    imagePath: imagePath ?? this.imagePath,
+    status: status ?? this.status,
+    ocrRawText: ocrRawText.present ? ocrRawText.value : this.ocrRawText,
+    parsedJson: parsedJson.present ? parsedJson.value : this.parsedJson,
+    parseSource: parseSource.present ? parseSource.value : this.parseSource,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PendingReceipt copyWithCompanion(PendingReceiptsCompanion data) {
+    return PendingReceipt(
+      id: data.id.present ? data.id.value : this.id,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
+      status: data.status.present ? data.status.value : this.status,
+      ocrRawText: data.ocrRawText.present
+          ? data.ocrRawText.value
+          : this.ocrRawText,
+      parsedJson: data.parsedJson.present
+          ? data.parsedJson.value
+          : this.parsedJson,
+      parseSource: data.parseSource.present
+          ? data.parseSource.value
+          : this.parseSource,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingReceipt(')
+          ..write('id: $id, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('status: $status, ')
+          ..write('ocrRawText: $ocrRawText, ')
+          ..write('parsedJson: $parsedJson, ')
+          ..write('parseSource: $parseSource, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    imagePath,
+    status,
+    ocrRawText,
+    parsedJson,
+    parseSource,
+    errorMessage,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingReceipt &&
+          other.id == this.id &&
+          other.imagePath == this.imagePath &&
+          other.status == this.status &&
+          other.ocrRawText == this.ocrRawText &&
+          other.parsedJson == this.parsedJson &&
+          other.parseSource == this.parseSource &&
+          other.errorMessage == this.errorMessage &&
+          other.createdAt == this.createdAt);
+}
+
+class PendingReceiptsCompanion extends UpdateCompanion<PendingReceipt> {
+  final Value<int> id;
+  final Value<String> imagePath;
+  final Value<ReceiptQueueStatus> status;
+  final Value<String?> ocrRawText;
+  final Value<String?> parsedJson;
+  final Value<String?> parseSource;
+  final Value<String?> errorMessage;
+  final Value<DateTime> createdAt;
+  const PendingReceiptsCompanion({
+    this.id = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.status = const Value.absent(),
+    this.ocrRawText = const Value.absent(),
+    this.parsedJson = const Value.absent(),
+    this.parseSource = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  PendingReceiptsCompanion.insert({
+    this.id = const Value.absent(),
+    required String imagePath,
+    this.status = const Value.absent(),
+    this.ocrRawText = const Value.absent(),
+    this.parsedJson = const Value.absent(),
+    this.parseSource = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : imagePath = Value(imagePath);
+  static Insertable<PendingReceipt> custom({
+    Expression<int>? id,
+    Expression<String>? imagePath,
+    Expression<String>? status,
+    Expression<String>? ocrRawText,
+    Expression<String>? parsedJson,
+    Expression<String>? parseSource,
+    Expression<String>? errorMessage,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (imagePath != null) 'image_path': imagePath,
+      if (status != null) 'status': status,
+      if (ocrRawText != null) 'ocr_raw_text': ocrRawText,
+      if (parsedJson != null) 'parsed_json': parsedJson,
+      if (parseSource != null) 'parse_source': parseSource,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  PendingReceiptsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? imagePath,
+    Value<ReceiptQueueStatus>? status,
+    Value<String?>? ocrRawText,
+    Value<String?>? parsedJson,
+    Value<String?>? parseSource,
+    Value<String?>? errorMessage,
+    Value<DateTime>? createdAt,
+  }) {
+    return PendingReceiptsCompanion(
+      id: id ?? this.id,
+      imagePath: imagePath ?? this.imagePath,
+      status: status ?? this.status,
+      ocrRawText: ocrRawText ?? this.ocrRawText,
+      parsedJson: parsedJson ?? this.parsedJson,
+      parseSource: parseSource ?? this.parseSource,
+      errorMessage: errorMessage ?? this.errorMessage,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $PendingReceiptsTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (ocrRawText.present) {
+      map['ocr_raw_text'] = Variable<String>(ocrRawText.value);
+    }
+    if (parsedJson.present) {
+      map['parsed_json'] = Variable<String>(parsedJson.value);
+    }
+    if (parseSource.present) {
+      map['parse_source'] = Variable<String>(parseSource.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingReceiptsCompanion(')
+          ..write('id: $id, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('status: $status, ')
+          ..write('ocrRawText: $ocrRawText, ')
+          ..write('parsedJson: $parsedJson, ')
+          ..write('parseSource: $parseSource, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3395,6 +3923,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $StockHoldingsTable stockHoldings = $StockHoldingsTable(this);
+  late final $PendingReceiptsTable pendingReceipts = $PendingReceiptsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3405,6 +3936,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     transactions,
     recurringRules,
     stockHoldings,
+    pendingReceipts,
   ];
 }
 
@@ -5004,6 +5536,272 @@ typedef $$StockHoldingsTableProcessedTableManager =
       StockHolding,
       PrefetchHooks Function()
     >;
+typedef $$PendingReceiptsTableCreateCompanionBuilder =
+    PendingReceiptsCompanion Function({
+      Value<int> id,
+      required String imagePath,
+      Value<ReceiptQueueStatus> status,
+      Value<String?> ocrRawText,
+      Value<String?> parsedJson,
+      Value<String?> parseSource,
+      Value<String?> errorMessage,
+      Value<DateTime> createdAt,
+    });
+typedef $$PendingReceiptsTableUpdateCompanionBuilder =
+    PendingReceiptsCompanion Function({
+      Value<int> id,
+      Value<String> imagePath,
+      Value<ReceiptQueueStatus> status,
+      Value<String?> ocrRawText,
+      Value<String?> parsedJson,
+      Value<String?> parseSource,
+      Value<String?> errorMessage,
+      Value<DateTime> createdAt,
+    });
+
+class $$PendingReceiptsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingReceiptsTable> {
+  $$PendingReceiptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ReceiptQueueStatus, ReceiptQueueStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get ocrRawText => $composableBuilder(
+    column: $table.ocrRawText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parsedJson => $composableBuilder(
+    column: $table.parsedJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parseSource => $composableBuilder(
+    column: $table.parseSource,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PendingReceiptsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingReceiptsTable> {
+  $$PendingReceiptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ocrRawText => $composableBuilder(
+    column: $table.ocrRawText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parsedJson => $composableBuilder(
+    column: $table.parsedJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parseSource => $composableBuilder(
+    column: $table.parseSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PendingReceiptsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingReceiptsTable> {
+  $$PendingReceiptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ReceiptQueueStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get ocrRawText => $composableBuilder(
+    column: $table.ocrRawText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get parsedJson => $composableBuilder(
+    column: $table.parsedJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get parseSource => $composableBuilder(
+    column: $table.parseSource,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PendingReceiptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingReceiptsTable,
+          PendingReceipt,
+          $$PendingReceiptsTableFilterComposer,
+          $$PendingReceiptsTableOrderingComposer,
+          $$PendingReceiptsTableAnnotationComposer,
+          $$PendingReceiptsTableCreateCompanionBuilder,
+          $$PendingReceiptsTableUpdateCompanionBuilder,
+          (
+            PendingReceipt,
+            BaseReferences<
+              _$AppDatabase,
+              $PendingReceiptsTable,
+              PendingReceipt
+            >,
+          ),
+          PendingReceipt,
+          PrefetchHooks Function()
+        > {
+  $$PendingReceiptsTableTableManager(
+    _$AppDatabase db,
+    $PendingReceiptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingReceiptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingReceiptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingReceiptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> imagePath = const Value.absent(),
+                Value<ReceiptQueueStatus> status = const Value.absent(),
+                Value<String?> ocrRawText = const Value.absent(),
+                Value<String?> parsedJson = const Value.absent(),
+                Value<String?> parseSource = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PendingReceiptsCompanion(
+                id: id,
+                imagePath: imagePath,
+                status: status,
+                ocrRawText: ocrRawText,
+                parsedJson: parsedJson,
+                parseSource: parseSource,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String imagePath,
+                Value<ReceiptQueueStatus> status = const Value.absent(),
+                Value<String?> ocrRawText = const Value.absent(),
+                Value<String?> parsedJson = const Value.absent(),
+                Value<String?> parseSource = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => PendingReceiptsCompanion.insert(
+                id: id,
+                imagePath: imagePath,
+                status: status,
+                ocrRawText: ocrRawText,
+                parsedJson: parsedJson,
+                parseSource: parseSource,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PendingReceiptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingReceiptsTable,
+      PendingReceipt,
+      $$PendingReceiptsTableFilterComposer,
+      $$PendingReceiptsTableOrderingComposer,
+      $$PendingReceiptsTableAnnotationComposer,
+      $$PendingReceiptsTableCreateCompanionBuilder,
+      $$PendingReceiptsTableUpdateCompanionBuilder,
+      (
+        PendingReceipt,
+        BaseReferences<_$AppDatabase, $PendingReceiptsTable, PendingReceipt>,
+      ),
+      PendingReceipt,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5018,4 +5816,6 @@ class $AppDatabaseManager {
       $$RecurringRulesTableTableManager(_db, _db.recurringRules);
   $$StockHoldingsTableTableManager get stockHoldings =>
       $$StockHoldingsTableTableManager(_db, _db.stockHoldings);
+  $$PendingReceiptsTableTableManager get pendingReceipts =>
+      $$PendingReceiptsTableTableManager(_db, _db.pendingReceipts);
 }

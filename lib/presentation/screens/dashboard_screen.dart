@@ -1,14 +1,18 @@
+import 'dart:io';
+
 import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
+import 'package:finance_app/data/services/receipt_queue_service.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:finance_app/presentation/widgets/receipt_divider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -37,6 +41,7 @@ class DashboardScreen extends ConsumerWidget {
     final allCategories = ref.watch(allCategoriesProvider).valueOrNull ?? categories;
     final allAccounts = ref.watch(allAccountsProvider).valueOrNull ?? const [];
     final transactions = ref.watch(cycleTransactionsProvider).valueOrNull ?? const [];
+    final pendingReceipts = ref.watch(pendingReceiptsProvider).valueOrNull ?? const [];
 
     final accountMap = {for (final a in allAccounts) a.id: a};
     final categoryMap = {for (final c in allCategories) c.id: c};
@@ -133,6 +138,10 @@ class DashboardScreen extends ConsumerWidget {
                               hideBalance,
                               isDark,
                             ),
+                            if (pendingReceipts.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildPendingReceiptsCard(context, ref, pendingReceipts),
+                            ],
                             if (burnRate.hasAlerts) ...[
                               const SizedBox(height: 12),
                               _buildBurnRateNotice(context, burnRate),
@@ -178,7 +187,11 @@ class DashboardScreen extends ConsumerWidget {
                         hideBalance,
                         isDark,
                       ),
-                      if (burnRate.hasAlerts) ...[
+                      if (pendingReceipts.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildPendingReceiptsCard(context, ref, pendingReceipts),
+                            ],
+                            if (burnRate.hasAlerts) ...[
                         const SizedBox(height: 12),
                         _buildBurnRateNotice(context, burnRate),
                       ],
@@ -513,6 +526,151 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
       ),
+    );
+  }
+
+  Widget _buildPendingReceiptsCard(
+    BuildContext context,
+    WidgetRef ref,
+    List<PendingReceipt> receipts,
+  ) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.document_scanner_outlined, size: 17),
+                const SizedBox(width: 8),
+                Text(
+                  'Antrean Struk (${receipts.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < receipts.length; i++) ...[
+              if (i > 0) const Divider(height: 16),
+              _buildPendingReceiptItem(context, ref, receipts[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPendingReceiptItem(
+    BuildContext context,
+    WidgetRef ref,
+    PendingReceipt item,
+  ) {
+    final theme = Theme.of(context);
+    final queue = ref.read(receiptQueueServiceProvider);
+    final isWorking = item.status == ReceiptQueueStatus.pending ||
+        item.status == ReceiptQueueStatus.processing;
+    final isReady = item.status == ReceiptQueueStatus.ready;
+    final decodedCount = isReady
+        ? ReceiptQueueService.decodeStoredResult(item).$1.transactions.length
+        : 0;
+
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: !kIsWeb
+              ? Image.file(
+                  File(item.imagePath),
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 44,
+                    height: 44,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    child: const Icon(Icons.receipt_long_outlined, size: 20),
+                  ),
+                )
+              : Container(
+                  width: 44,
+                  height: 44,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  child: const Icon(Icons.receipt_long_outlined, size: 20),
+                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                switch (item.status) {
+                  ReceiptQueueStatus.pending => 'Menunggu antrean...',
+                  ReceiptQueueStatus.processing => 'Memproses struk di latar belakang...',
+                  ReceiptQueueStatus.ready =>
+                    decodedCount > 0
+                        ? 'Struk siap · $decodedCount transaksi ditemukan'
+                        : 'Selesai dipindai (tinjau teks)',
+                  ReceiptQueueStatus.failed => 'Gagal memproses struk',
+                },
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.status == ReceiptQueueStatus.failed
+                    ? (item.errorMessage ?? 'Coba pindai ulang')
+                    : (isReady
+                        ? 'Ketuk Tinjau untuk memeriksa & menyimpan'
+                        : 'Anda tetap bisa memakai aplikasi'),
+                style: theme.textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        if (isWorking)
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else if (isReady)
+          FilledButton(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: Size.zero,
+            ),
+            onPressed: () => showQuickEntrySheet(
+              context,
+              initialMode: QuickEntryMode.ocr,
+              initialPendingReceipt: item,
+            ),
+            child: const Text('Tinjau', style: TextStyle(fontSize: 12)),
+          )
+        else
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: Size.zero,
+            ),
+            onPressed: () => queue.retryReceipt(item.id),
+            child: const Text('Ulangi', style: TextStyle(fontSize: 12)),
+          ),
+        IconButton(
+          tooltip: 'Hapus dari antrean',
+          icon: const Icon(Icons.close, size: 17),
+          onPressed: () => queue.removeReceipt(item.id),
+        ),
+      ],
     );
   }
 

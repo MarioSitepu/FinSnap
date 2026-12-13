@@ -16,6 +16,8 @@ enum TransactionType {
 
 enum RecurringFrequency { daily, weekly, monthly }
 
+enum ReceiptQueueStatus { pending, processing, ready, failed }
+
 @DataClassName('Account')
 class Accounts extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -105,5 +107,18 @@ class StockHoldings extends Table {
   IntColumn get averagePrice => integer()();
   IntColumn get lastPrice => integer()();
   DateTimeColumn get lastPriceUpdatedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('PendingReceipt')
+class PendingReceipts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get imagePath => text()();
+  TextColumn get status =>
+      textEnum<ReceiptQueueStatus>().withDefault(const Constant('pending'))();
+  TextColumn get ocrRawText => text().nullable()();
+  TextColumn get parsedJson => text().nullable()();
+  TextColumn get parseSource => text().nullable()();
+  TextColumn get errorMessage => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }

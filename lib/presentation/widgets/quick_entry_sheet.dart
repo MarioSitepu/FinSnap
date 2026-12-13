@@ -5,6 +5,7 @@ import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/data/services/receipt_queue_service.dart';
 import 'package:finance_app/domain/ai/parsed_transaction.dart';
 import 'package:finance_app/domain/calculator/mini_calculator.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
@@ -20,6 +21,7 @@ Future<void> showQuickEntrySheet(
   QuickEntryMode initialMode = QuickEntryMode.manual,
   Transaction? existingTransaction,
   String? initialSharedImagePath,
+  PendingReceipt? initialPendingReceipt,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -33,6 +35,7 @@ Future<void> showQuickEntrySheet(
       initialMode: initialMode,
       existingTransaction: existingTransaction,
       initialSharedImagePath: initialSharedImagePath,
+      initialPendingReceipt: initialPendingReceipt,
     ),
   );
 }
@@ -43,11 +46,13 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
     this.initialMode = QuickEntryMode.manual,
     this.existingTransaction,
     this.initialSharedImagePath,
+    this.initialPendingReceipt,
   });
 
   final QuickEntryMode initialMode;
   final Transaction? existingTransaction;
   final String? initialSharedImagePath;
+  final PendingReceipt? initialPendingReceipt;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -112,7 +117,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _transactionDate = DateTime.now();
     }
 
-    if (widget.initialSharedImagePath != null) {
+    final pending = widget.initialPendingReceipt;
+    if (pending != null) {
+      _mode = QuickEntryMode.ocr;
+      _receiptPath = pending.imagePath;
+      _ocrRawText = pending.ocrRawText;
+      final (decoded, hash) = ReceiptQueueService.decodeStoredResult(pending);
+      _ocrHash = hash;
+      _aiResult = decoded;
+      _editableAiItems = List<ParsedTransaction>.from(decoded.transactions);
+    } else if (widget.initialSharedImagePath != null) {
       _mode = QuickEntryMode.ocr;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _processReceiptImage(widget.initialSharedImagePath!);
@@ -1252,6 +1266,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         await repo.addTransaction(companion);
       }
 
+      if (widget.initialPendingReceipt != null) {
+        await ref
+            .read(receiptQueueServiceProvider)
+            .removeReceipt(widget.initialPendingReceipt!.id);
+      }
+
       final hook = ref.read(onLedgerMutatedProvider);
       if (hook != null) await hook();
 
@@ -1354,6 +1374,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             ),
           );
         }
+      }
+
+      if (widget.initialPendingReceipt != null) {
+        await ref
+            .read(receiptQueueServiceProvider)
+            .removeReceipt(widget.initialPendingReceipt!.id);
       }
 
       final hook = ref.read(onLedgerMutatedProvider);
