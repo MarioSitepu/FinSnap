@@ -164,11 +164,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryId = filteredCategories.first.id;
     }
 
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom;
+    final bottomSafe = media.viewPadding.bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-      child: SingleChildScrollView(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + bottomInset + bottomSafe),
+        child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,6 +256,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             },
           ],
         ),
+      ),
       ),
     );
   }
@@ -409,31 +414,43 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             hintText: 'Contoh: Parkir, Kopi Kenangan, Warteg',
           ),
         ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 46,
+          child: FilledButton.icon(
+            key: const Key('quick_entry_save_button'),
+            onPressed: _isSaving ? null : _saveManual,
+            icon: const Icon(Icons.check_rounded),
+            label: Text(
+              widget.existingTransaction == null
+                  ? 'Simpan Transaksi'
+                  : 'Simpan Perubahan',
+            ),
+          ),
+        ),
         if (_type == TransactionType.expense) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Tandai sebagai Piutang / Talangan'),
-            subtitle: const Text('Saldo berkurang, tapi tidak masuk grafik pengeluaran pribadi'),
+            subtitle: const Text(
+              'Saldo berkurang, tapi tidak masuk grafik pengeluaran pribadi',
+            ),
             value: _isReceivable,
             onChanged: (val) => setState(() => _isReceivable = val),
           ),
           if (_isReceivable)
-            TextField(
-              controller: _counterpartyController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Teman / Pihak',
-                hintText: 'Contoh: Budi',
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(
+                controller: _counterpartyController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Teman / Pihak',
+                  hintText: 'Contoh: Budi',
+                ),
               ),
             ),
         ],
-        const SizedBox(height: 14),
-        FilledButton.icon(
-          key: const Key('quick_entry_save_button'),
-          onPressed: _isSaving ? null : _saveManual,
-          icon: const Icon(Icons.check_rounded),
-          label: Text(widget.existingTransaction == null ? 'Simpan Transaksi' : 'Simpan Perubahan'),
-        ),
       ],
     );
   }
