@@ -80,6 +80,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   List<ParsedStock> _editableAiStocks = [];
   String? _ocrHash;
   String? _receiptPath;
+  String? _ocrError;
+  String? _ocrRawText;
   Transaction? _duplicateWarning;
 
   @override
@@ -804,6 +806,75 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (_isParsing) ...[
           const SizedBox(height: 16),
           const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 8),
+          Text(
+            'Memindai teks struk & menganalisis dengan AI...',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+        if (_ocrError != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.statusRed.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.statusRed.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _ocrError!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.statusRed,
+                  ),
+                ),
+                if (_receiptPath != null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _isParsing
+                        ? null
+                        : () => _processReceiptImage(_receiptPath!),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Coba Pindai Ulang'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (_ocrRawText != null && _ocrRawText!.isNotEmpty && !_isParsing) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Theme.of(context).dividerColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Teks terbaca dari struk:',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _ocrRawText!,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
         ],
         if (_aiResult != null) ...[
           const SizedBox(height: 14),
@@ -1051,11 +1122,26 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     setState(() {
       _isParsing = true;
       _receiptPath = path;
+      _ocrError = null;
+      _ocrRawText = null;
+      _aiResult = null;
       _duplicateWarning = null;
     });
     try {
       final ocr = await ref.read(ocrReceiptServiceProvider).extractFromImagePath(path);
       _ocrHash = ocr.ocrHash;
+      if (mounted) {
+        setState(() => _ocrRawText = ocr.rawText);
+      }
+      if (ocr.rawText.trim().isEmpty) {
+        if (mounted) {
+          setState(() {
+            _ocrError =
+                'Tidak ada teks yang terbaca pada gambar. Pastikan struk/screenshot jelas.';
+          });
+        }
+        return;
+      }
       final repo = ref.read(ledgerRepositoryProvider);
       final dup = await repo.findPotentialDuplicate(
         ocrHash: ocr.ocrHash,
@@ -1069,9 +1155,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       await _runHybridParse(ocr.rawText, accounts, categories);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memindai struk: $e')),
-        );
+        setState(() => _ocrError = 'Gagal memindai struk: $e');
       }
     } finally {
       if (mounted) setState(() => _isParsing = false);

@@ -24,7 +24,7 @@ class GeminiParserService {
     this.proxyUrlLoader,
     this.model = 'gemini-2.0-flash',
     this.groqModel = 'openai/gpt-oss-20b',
-    this.timeout = const Duration(seconds: 4),
+    this.timeout = const Duration(seconds: 8),
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null;
 
