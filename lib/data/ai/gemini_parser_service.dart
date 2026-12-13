@@ -67,14 +67,11 @@ class GeminiParserService {
       final hasKey = trimmedKey.isNotEmpty;
 
       if (!hasProxy && !hasKey) {
-        return ParseResult(
-          transactions: OfflineFallbackParser.parse(
-            trimmed,
-            accountNames: accountNames,
-            categoryNames: categoryNames,
-            now: referenceTime,
-          ),
-          source: ParseSource.offlineFallback,
+        return OfflineFallbackParser.parseAll(
+          trimmed,
+          accountNames: accountNames,
+          categoryNames: categoryNames,
+          now: referenceTime,
           fallbackReason: 'API Key / Proxy belum dikonfigurasi',
         );
       }
@@ -125,8 +122,11 @@ class GeminiParserService {
         );
       }
 
-      final parsed = _decodeAiResponse(response.body);
-      if (parsed.isEmpty) {
+      final decodedResult = _decodeAiResponse(
+        response.body,
+        source: isGroq ? ParseSource.groqOnline : ParseSource.geminiOnline,
+      );
+      if (decodedResult.isEmpty) {
         return _fallback(
           trimmed,
           accountNames,
@@ -136,10 +136,7 @@ class GeminiParserService {
         );
       }
 
-      return ParseResult(
-        transactions: parsed,
-        source: isGroq ? ParseSource.groqOnline : ParseSource.geminiOnline,
-      );
+      return decodedResult;
     } on TimeoutException {
       return _fallback(
         trimmed,
@@ -166,14 +163,11 @@ class GeminiParserService {
     DateTime now,
     String reason,
   ) {
-    return ParseResult(
-      transactions: OfflineFallbackParser.parse(
-        rawText,
-        accountNames: accountNames,
-        categoryNames: categoryNames,
-        now: now,
-      ),
-      source: ParseSource.offlineFallback,
+    return OfflineFallbackParser.parseAll(
+      rawText,
+      accountNames: accountNames,
+      categoryNames: categoryNames,
+      now: now,
       fallbackReason: reason,
     );
   }
@@ -188,23 +182,25 @@ class GeminiParserService {
         ? '''
 
 Format JSON wajib:
-{"transactions":[{"type":"EXPENSE|INCOME|TRANSFER","amount":30000,"admin_fee":0,"title":"...","note":null,"suggested_category":"...","source_account":"...","destination_account":null,"is_receivable":false,"counterparty_name":null,"transaction_date":"2026-11-30T12:30:00","confidence":0.95}]}'''
+{"transactions":[{"type":"EXPENSE|INCOME|TRANSFER","amount":30000,"admin_fee":0,"title":"...","note":null,"suggested_category":"...","source_account":"...","destination_account":null,"is_receivable":false,"counterparty_name":null,"transaction_date":"2026-11-30T12:30:00","confidence":0.95}],"wallets":[{"name":"BCA","type":"BANK|EWALLET|CASH|SAVINGS","initial_balance":5000000,"is_operational":true}],"stocks":[{"ticker":"BBCA","name":"Bank Central Asia","lots":5,"price_per_share":9500}]}'''
         : '';
 
     return '''
-Kamu adalah mesin ekstraksi transaksi keuangan Indonesia untuk aplikasi FinSnap.
+Kamu adalah mesin ekstraksi keuangan Indonesia untuk aplikasi FinSnap.
 Waktu lokal perangkat saat ini: ${referenceTime.toIso8601String()}.
 Daftar dompet aktif pengguna: ${accountNames.join(', ')}.
 Daftar kategori pengguna: ${categoryNames.join(', ')}.
 
 Aturan ketat:
-1. Ekstrak satu atau beberapa transaksi dari teks kasual Indonesia atau teks hasil OCR struk QRIS.
-2. Gunakan integer Rupiah bulat untuk `amount` dan `admin_fee` (contoh: 30rb -> 30000, 1.5jt -> 1500000).
+1. Ekstrak satu atau beberapa transaksi dari teks kasual Indonesia atau teks hasil OCR struk QRIS ke array `transactions`.
+2. Gunakan integer Rupiah bulat untuk `amount`, `admin_fee`, `initial_balance`, dan `price_per_share` (contoh: 30rb -> 30000, 1.5jt -> 1500000).
 3. Cocokkan `source_account`, `destination_account`, dan `suggested_category` sedekat mungkin dengan daftar milik pengguna.
 4. Untuk top-up / transfer, gunakan type `TRANSFER` dan pisahkan `admin_fee`.
 5. Jika transaksi menalangi teman (`talangin`, `piutang`), set `is_receivable: true` dan isi `counterparty_name`.
 6. Isi `transaction_date` dalam ISO-8601 berdasarkan konteks waktu lokal di atas (mis. "kemarin" = H-1).
-7. Jawab HANYA JSON valid sesuai skema.$schemaHint
+7. Jika pengguna meminta menambah/membuat dompet, rekening, e-wallet, atau tabungan baru (mis. "tambah dompet BCA 5jt", "buat tabungan Bibit 10jt"), masukkan ke array `wallets` (kosongkan `transactions` untuk klausa tersebut). Set `is_operational: false` jika tipenya `SAVINGS`.
+8. Jika pengguna mencatat beli/tambah portofolio saham IDX (mis. "beli saham BBCA 5 lot harga 9500"), masukkan ke array `stocks` dengan `ticker` 4 huruf kapital (tanpa .JK).
+9. Jawab HANYA JSON valid sesuai skema.$schemaHint
 ''';
   }
 
@@ -267,15 +263,22 @@ Aturan ketat:
     };
   }
 
-  List<ParsedTransaction> _decodeAiResponse(String responseBody) {
+  ParseResult _decodeAiResponse(
+    String responseBody, {
+    required ParseSource source,
+  }) {
     final decoded = jsonDecode(responseBody);
-    if (decoded is! Map<String, Object?>) return const [];
+    if (decoded is! Map<String, Object?>) {
+      return ParseResult(transactions: const [], source: source);
+    }
 
-    // Support direct `{transactions: [...]}` (from proxy), Gemini
+    // Support direct `{transactions/wallets/stocks}` (from proxy), Gemini
     // `candidates[0].content.parts[0].text`, and OpenAI/Groq
     // `choices[0].message.content` envelopes.
     Map<String, Object?>? structuredMap;
-    if (decoded['transactions'] is List) {
+    if (decoded['transactions'] is List ||
+        decoded['wallets'] is List ||
+        decoded['stocks'] is List) {
       structuredMap = decoded;
     } else if (decoded['choices'] is List) {
       final choices = decoded['choices']! as List<Object?>;
@@ -310,19 +313,51 @@ Aturan ketat:
       }
     }
 
-    final rawList = structuredMap?['transactions'];
-    if (rawList is! List<Object?>) return const [];
-
     final items = <ParsedTransaction>[];
-    for (final entry in rawList) {
-      if (entry is Map<String, Object?>) {
-        final tx = ParsedTransaction.fromJson(entry);
-        if (tx.amount > 0) {
-          items.add(tx);
+    final rawList = structuredMap?['transactions'];
+    if (rawList is List<Object?>) {
+      for (final entry in rawList) {
+        if (entry is Map<String, Object?>) {
+          final tx = ParsedTransaction.fromJson(entry);
+          if (tx.amount > 0) {
+            items.add(tx);
+          }
         }
       }
     }
-    return items;
+
+    final wallets = <ParsedWallet>[];
+    final rawWallets = structuredMap?['wallets'];
+    if (rawWallets is List<Object?>) {
+      for (final entry in rawWallets) {
+        if (entry is Map<String, Object?>) {
+          final w = ParsedWallet.fromJson(entry);
+          if (w.name.isNotEmpty) {
+            wallets.add(w);
+          }
+        }
+      }
+    }
+
+    final stocks = <ParsedStock>[];
+    final rawStocks = structuredMap?['stocks'];
+    if (rawStocks is List<Object?>) {
+      for (final entry in rawStocks) {
+        if (entry is Map<String, Object?>) {
+          final s = ParsedStock.fromJson(entry);
+          if (s.ticker.isNotEmpty && s.lots > 0 && s.pricePerShare > 0) {
+            stocks.add(s);
+          }
+        }
+      }
+    }
+
+    return ParseResult(
+      transactions: items,
+      wallets: wallets,
+      stocks: stocks,
+      source: source,
+    );
   }
 
   static const Map<String, Object?> _responseSchema = {

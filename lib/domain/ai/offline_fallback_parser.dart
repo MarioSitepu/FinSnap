@@ -34,6 +34,184 @@ final class OfflineFallbackParser {
     r'\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b',
   );
 
+  static final RegExp _walletIntentPattern = RegExp(
+    r'^(?:tambah(?:kan)?|buat(?:kan)?|bikin|daftar(?:kan)?)\s+(?:dompet|wallet|e-?wallet|rekening|akun|tabungan|rdn)\s+(.+)$',
+    caseSensitive: false,
+  );
+
+  static final RegExp _stockIntentPattern = RegExp(
+    r'(?:beli|tambah(?:kan)?|catat)?\s*(?:saham|porto(?:folio)?|emiten)\s+([A-Za-z]{4})(?:\.JK)?\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _lotPattern = RegExp(
+    r'(\d+)\s*lot\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _stockPricePattern = RegExp(
+    r'(?:harga|avg|di|@)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(rb|ribu|k)?\b',
+    caseSensitive: false,
+  );
+
+  /// Full offline parser supporting transactions, new wallets, and IDX stocks.
+  static ParseResult parseAll(
+    String rawText, {
+    required List<String> accountNames,
+    required List<String> categoryNames,
+    required DateTime now,
+    String? fallbackReason,
+  }) {
+    final trimmed = rawText.trim();
+    if (trimmed.isEmpty) {
+      return ParseResult(
+        transactions: const [],
+        source: ParseSource.offlineFallback,
+        fallbackReason: fallbackReason,
+      );
+    }
+
+    if (trimmed.contains('\n')) {
+      final txs = parse(
+        trimmed,
+        accountNames: accountNames,
+        categoryNames: categoryNames,
+        now: now,
+      );
+      return ParseResult(
+        transactions: txs,
+        source: ParseSource.offlineFallback,
+        fallbackReason: fallbackReason,
+      );
+    }
+
+    final clauses = trimmed
+        .split(_splitConjunction)
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toList();
+
+    final transactions = <ParsedTransaction>[];
+    final wallets = <ParsedWallet>[];
+    final stocks = <ParsedStock>[];
+
+    for (final clause in clauses) {
+      final wallet = _tryParseWalletClause(clause);
+      if (wallet != null) {
+        wallets.add(wallet);
+        continue;
+      }
+      final stock = _tryParseStockClause(clause);
+      if (stock != null) {
+        stocks.add(stock);
+        continue;
+      }
+      final tx = _parseClause(
+        clause,
+        accountNames: accountNames,
+        categoryNames: categoryNames,
+        now: now,
+      );
+      if (tx != null) {
+        transactions.add(tx);
+      }
+    }
+
+    return ParseResult(
+      transactions: transactions,
+      wallets: wallets,
+      stocks: stocks,
+      source: ParseSource.offlineFallback,
+      fallbackReason: fallbackReason,
+    );
+  }
+
+  static ParsedWallet? _tryParseWalletClause(String clause) {
+    final match = _walletIntentPattern.firstMatch(clause.trim());
+    if (match == null) return null;
+
+    final fullLower = clause.toLowerCase();
+    final remainder = match.group(1)!.trim();
+    final amount = _extractClauseAmount(remainder);
+
+    // Extract wallet name by stripping balance keywords and numeric tokens.
+    var name = remainder
+        .replaceAll(_shorthandAmountPattern, ' ')
+        .replaceAll(_currencyAmountPattern, ' ')
+        .replaceAll(_bareNumberPattern, ' ')
+        .replaceAll(
+          RegExp(
+            r'\b(saldo|awal|rp|idr|dengan|sebesar|isi|nominal|operasional|non-?operasional)\b',
+            caseSensitive: false,
+          ),
+          ' ',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    if (name.isEmpty) return null;
+    if (name.length <= 4) {
+      name = name.toUpperCase();
+    } else {
+      name = name[0].toUpperCase() + name.substring(1);
+    }
+
+    final AccountType type;
+    if (RegExp(r'\b(tabungan|bibit|deposito|simpanan|rdn|reksadana|emas)\b', caseSensitive: false)
+        .hasMatch(fullLower)) {
+      type = AccountType.savings;
+    } else if (RegExp(
+      r'\b(e-?wallet|gopay|ovo|dana|shopeepay|linkaja|isaku|qris)\b',
+      caseSensitive: false,
+    ).hasMatch(fullLower)) {
+      type = AccountType.ewallet;
+    } else if (RegExp(r'\b(tunai|cash|kas)\b', caseSensitive: false)
+        .hasMatch(fullLower)) {
+      type = AccountType.cash;
+    } else {
+      type = AccountType.bank;
+    }
+
+    return ParsedWallet(
+      name: name,
+      type: type,
+      initialBalance: amount,
+      isOperational: type != AccountType.savings,
+    );
+  }
+
+  static ParsedStock? _tryParseStockClause(String clause) {
+    final stockMatch = _stockIntentPattern.firstMatch(clause);
+    if (stockMatch == null) return null;
+
+    final ticker = stockMatch.group(1)!.toUpperCase();
+    final lotMatch = _lotPattern.firstMatch(clause);
+    final lots = lotMatch != null ? (int.tryParse(lotMatch.group(1)!) ?? 0) : 0;
+    if (lots <= 0) return null;
+
+    var price = 0;
+    final priceMatch = _stockPricePattern.firstMatch(clause);
+    if (priceMatch != null) {
+      final raw = priceMatch.group(1)!;
+      final unit = priceMatch.group(2)?.toLowerCase();
+      if (unit != null) {
+        price = _scaleNumber(raw, unit);
+      } else {
+        price = int.tryParse(raw.replaceAll(RegExp(r'[.,]'), '')) ?? 0;
+      }
+    } else {
+      // Fall back to last bare number >= 50 (IDX minimum share price)
+      final afterLot = clause.substring(lotMatch!.end);
+      final bare = _bareNumberPattern.firstMatch(afterLot);
+      if (bare != null) {
+        price = int.tryParse(bare.group(1)!.replaceAll(RegExp(r'[.,]'), '')) ?? 0;
+      }
+    }
+
+    if (price <= 0) return null;
+    return ParsedStock(ticker: ticker, lots: lots, pricePerShare: price);
+  }
+
   static List<ParsedTransaction> parse(
     String rawText, {
     required List<String> accountNames,

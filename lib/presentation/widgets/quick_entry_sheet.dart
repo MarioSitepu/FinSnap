@@ -73,6 +73,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   ParseResult? _aiResult;
   List<ParsedTransaction> _editableAiItems = [];
+  List<ParsedWallet> _editableAiWallets = [];
+  List<ParsedStock> _editableAiStocks = [];
   String? _ocrHash;
   String? _receiptPath;
   Transaction? _duplicateWarning;
@@ -642,9 +644,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           runSpacing: 6,
           children: [
             for (final sample in const [
+              'Tambah dompet BCA 5jt',
+              'Beli saham BBCA 2 lot 9500',
               'Kopi 18rb gopay',
-              'Makan siang 35rb tunai',
-              'Top up gopay 100rb bca admin 1000',
             ])
               ActionChip(
                 visualDensity: VisualDensity.compact,
@@ -800,9 +802,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     List<Account> accounts,
     List<Category> categories,
   ) {
-    if (_editableAiItems.isEmpty) {
+    final totalCount =
+        _editableAiItems.length + _editableAiWallets.length + _editableAiStocks.length;
+    if (totalCount == 0) {
       return const Text(
-        'Belum ditemukan nominal transaksi. Coba ketik ulang dengan nominal jelas (mis. 25rb).',
+        'Belum ditemukan transaksi, dompet, atau saham. Contoh: "Tambah dompet BCA 5jt" atau "Kopi 18rb gopay".',
       );
     }
 
@@ -834,6 +838,65 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           ],
         ),
         const SizedBox(height: 8),
+        for (var i = 0; i < _editableAiWallets.length; i++)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined, size: 20),
+              title: Text(
+                'Dompet Baru: ${_editableAiWallets[i].name}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                '${_editableAiWallets[i].type.name.toUpperCase()} • '
+                '${_editableAiWallets[i].isOperational ? 'Operasional' : 'Tabungan'}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    CurrencyFormatter.formatIdr(_editableAiWallets[i].initialBalance),
+                    style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus item',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _editableAiWallets.removeAt(i)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        for (var i = 0; i < _editableAiStocks.length; i++)
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: const Icon(Icons.candlestick_chart_outlined, size: 20),
+              title: Text(
+                'Saham IDX: ${_editableAiStocks[i].ticker}',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                '${_editableAiStocks[i].lots} lot · Harga ${CurrencyFormatter.formatIdr(_editableAiStocks[i].pricePerShare)}/lbr',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    CurrencyFormatter.formatIdr(
+                      _editableAiStocks[i].lots * 100 * _editableAiStocks[i].pricePerShare,
+                    ),
+                    style: AppTheme.tabularNumber.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus item',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _editableAiStocks.removeAt(i)),
+                  ),
+                ],
+              ),
+            ),
+          ),
         for (var i = 0; i < _editableAiItems.length; i++)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -874,9 +937,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         FilledButton.icon(
           onPressed: _isSaving
               ? null
-              : () => _saveParsedTransactions(_editableAiItems, accounts, categories),
+              : () => _saveParsedAll(
+                    transactions: _editableAiItems,
+                    wallets: _editableAiWallets,
+                    stocks: _editableAiStocks,
+                    accounts: accounts,
+                    categories: categories,
+                  ),
           icon: const Icon(Icons.check_circle_outline),
-          label: Text('Simpan ${_editableAiItems.length} Transaksi'),
+          label: Text('Simpan $totalCount Item'),
         ),
       ],
     );
@@ -1020,6 +1089,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         setState(() {
           _aiResult = result;
           _editableAiItems = List<ParsedTransaction>.from(result.transactions);
+          _editableAiWallets = List<ParsedWallet>.from(result.wallets);
+          _editableAiStocks = List<ParsedStock>.from(result.stocks);
         });
       }
     } finally {
@@ -1096,66 +1167,93 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
   }
 
-  Future<void> _saveParsedTransactions(
-    List<ParsedTransaction> items,
-    List<Account> accounts,
-    List<Category> categories,
-  ) async {
-    if (accounts.isEmpty) return;
+  Future<void> _saveParsedAll({
+    required List<ParsedTransaction> transactions,
+    required List<ParsedWallet> wallets,
+    required List<ParsedStock> stocks,
+    required List<Account> accounts,
+    required List<Category> categories,
+  }) async {
     setState(() => _isSaving = true);
     try {
       final repo = ref.read(ledgerRepositoryProvider);
-      for (final item in items) {
-        final matchedDest = item.type == TransactionType.transfer
-            ? _matchAccount(item.destinationAccount, accounts)
-            : null;
-        final matchedSource = _matchAccount(item.sourceAccount, accounts);
-        final sourceAcc = matchedSource ??
-            (matchedDest != null
-                ? accounts.firstWhere(
-                    (a) => a.id != matchedDest.id,
-                    orElse: () => accounts.first,
-                  )
-                : accounts.first);
-        final destAcc = item.type == TransactionType.transfer
-            ? (matchedDest ??
-                accounts.firstWhere(
-                  (a) => a.id != sourceAcc.id,
-                  orElse: () => sourceAcc,
-                ))
-            : null;
-        final cat = item.type == TransactionType.transfer
-            ? null
-            : _matchCategory(item.suggestedCategory, categories, item.type);
+      final stockRepo = ref.read(stockPortfolioRepositoryProvider);
 
-        final effectiveType =
-            (item.type == TransactionType.transfer && destAcc?.id == sourceAcc.id)
-                ? TransactionType.expense
-                : item.type;
-
-        await repo.addTransaction(
-          TransactionsCompanion.insert(
-            type: effectiveType,
-            amount: item.amount,
-            adminFee: drift.Value(
-              effectiveType == TransactionType.transfer ? item.adminFee : 0,
-            ),
-            accountId: sourceAcc.id,
-            toAccountId: drift.Value(
-              effectiveType == TransactionType.transfer ? destAcc?.id : null,
-            ),
-            categoryId: drift.Value(cat?.id),
-            title: drift.Value(item.title),
-            note: drift.Value(item.note),
-            isReceivable: drift.Value(
-              effectiveType == TransactionType.expense && item.isReceivable,
-            ),
-            counterpartyName: drift.Value(item.counterpartyName),
-            receiptImagePath: drift.Value(_receiptPath),
-            ocrHash: drift.Value(_ocrHash),
-            transactionDate: item.transactionDate ?? DateTime.now(),
-          ),
+      for (final w in wallets) {
+        await repo.createAccount(
+          name: w.name,
+          type: w.type,
+          initialBalance: w.initialBalance,
+          isOperational: w.isOperational,
         );
+      }
+
+      for (final s in stocks) {
+        await stockRepo.buyStock(
+          ticker: s.ticker,
+          name: s.name,
+          lots: s.lots,
+          pricePerShare: s.pricePerShare,
+        );
+      }
+
+      // Refresh active accounts so newly created wallets can be matched by transactions in the same prompt.
+      final effectiveAccounts =
+          wallets.isNotEmpty ? await repo.getActiveAccounts() : accounts;
+
+      if (transactions.isNotEmpty && effectiveAccounts.isNotEmpty) {
+        for (final item in transactions) {
+          final matchedDest = item.type == TransactionType.transfer
+              ? _matchAccount(item.destinationAccount, effectiveAccounts)
+              : null;
+          final matchedSource = _matchAccount(item.sourceAccount, effectiveAccounts);
+          final sourceAcc = matchedSource ??
+              (matchedDest != null
+                  ? effectiveAccounts.firstWhere(
+                      (a) => a.id != matchedDest.id,
+                      orElse: () => effectiveAccounts.first,
+                    )
+                  : effectiveAccounts.first);
+          final destAcc = item.type == TransactionType.transfer
+              ? (matchedDest ??
+                  effectiveAccounts.firstWhere(
+                    (a) => a.id != sourceAcc.id,
+                    orElse: () => sourceAcc,
+                  ))
+              : null;
+          final cat = item.type == TransactionType.transfer
+              ? null
+              : _matchCategory(item.suggestedCategory, categories, item.type);
+
+          final effectiveType =
+              (item.type == TransactionType.transfer && destAcc?.id == sourceAcc.id)
+                  ? TransactionType.expense
+                  : item.type;
+
+          await repo.addTransaction(
+            TransactionsCompanion.insert(
+              type: effectiveType,
+              amount: item.amount,
+              adminFee: drift.Value(
+                effectiveType == TransactionType.transfer ? item.adminFee : 0,
+              ),
+              accountId: sourceAcc.id,
+              toAccountId: drift.Value(
+                effectiveType == TransactionType.transfer ? destAcc?.id : null,
+              ),
+              categoryId: drift.Value(cat?.id),
+              title: drift.Value(item.title),
+              note: drift.Value(item.note),
+              isReceivable: drift.Value(
+                effectiveType == TransactionType.expense && item.isReceivable,
+              ),
+              counterpartyName: drift.Value(item.counterpartyName),
+              receiptImagePath: drift.Value(_receiptPath),
+              ocrHash: drift.Value(_ocrHash),
+              transactionDate: item.transactionDate ?? DateTime.now(),
+            ),
+          );
+        }
       }
 
       final hook = ref.read(onLedgerMutatedProvider);

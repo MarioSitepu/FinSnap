@@ -98,14 +98,82 @@ final class ParsedTransaction {
   }
 }
 
+final class ParsedWallet {
+  const ParsedWallet({
+    required this.name,
+    required this.type,
+    this.initialBalance = 0,
+    required this.isOperational,
+  });
+
+  final String name;
+  final AccountType type;
+  final int initialBalance;
+  final bool isOperational;
+
+  factory ParsedWallet.fromJson(Map<String, Object?> json) {
+    final rawType = (json['type'] as String? ?? 'BANK').toUpperCase();
+    final type = switch (rawType) {
+      'CASH' || 'TUNAI' => AccountType.cash,
+      'EWALLET' || 'E-WALLET' || 'E_WALLET' => AccountType.ewallet,
+      'SAVINGS' || 'TABUNGAN' => AccountType.savings,
+      _ => AccountType.bank,
+    };
+    final isOp = json['is_operational'] is bool
+        ? json['is_operational']! as bool
+        : type != AccountType.savings;
+    return ParsedWallet(
+      name: (json['name'] as String? ?? '').trim(),
+      type: type,
+      initialBalance: ParsedTransaction._toInt(json['initial_balance']),
+      isOperational: isOp,
+    );
+  }
+}
+
+final class ParsedStock {
+  const ParsedStock({
+    required this.ticker,
+    this.name = '',
+    required this.lots,
+    required this.pricePerShare,
+  });
+
+  final String ticker;
+  final String name;
+  final int lots;
+  final int pricePerShare;
+
+  factory ParsedStock.fromJson(Map<String, Object?> json) {
+    final rawTicker = (json['ticker'] as String? ?? '')
+        .trim()
+        .toUpperCase()
+        .replaceAll(RegExp(r'\.JK$'), '')
+        .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    return ParsedStock(
+      ticker: rawTicker,
+      name: (json['name'] as String? ?? '').trim(),
+      lots: ParsedTransaction._toInt(json['lots']),
+      pricePerShare: ParsedTransaction._toInt(json['price_per_share']),
+    );
+  }
+}
+
 final class ParseResult {
   const ParseResult({
     required this.transactions,
+    this.wallets = const [],
+    this.stocks = const [],
     required this.source,
     this.fallbackReason,
   });
 
   final List<ParsedTransaction> transactions;
+  final List<ParsedWallet> wallets;
+  final List<ParsedStock> stocks;
   final ParseSource source;
   final String? fallbackReason;
+
+  bool get isEmpty => transactions.isEmpty && wallets.isEmpty && stocks.isEmpty;
+  int get totalItems => transactions.length + wallets.length + stocks.length;
 }

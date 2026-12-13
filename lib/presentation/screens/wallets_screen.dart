@@ -5,6 +5,7 @@ import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
+import 'package:finance_app/presentation/widgets/quick_entry_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -73,6 +74,14 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               ?.copyWith(fontWeight: FontWeight.w600),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Tambah dompet atau saham lewat AI',
+            onPressed: () => showQuickEntrySheet(
+              context,
+              initialMode: QuickEntryMode.ai,
+            ),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 19),
+          ),
           TextButton.icon(
             onPressed: () => _showBuyStockDialog(context),
             icon: const Icon(Icons.candlestick_chart_outlined, size: 17),

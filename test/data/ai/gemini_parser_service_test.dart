@@ -231,5 +231,78 @@ void main() {
       expect(result.transactions[0].adminFee, equals(1000));
       expect(result.transactions[1].amount, equals(18000));
     });
+
+    test('parses new wallets and IDX stocks from Groq AI and offline fallback', () async {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': jsonEncode({
+                    'transactions': <Object?>[],
+                    'wallets': [
+                      {
+                        'name': 'BCA',
+                        'type': 'BANK',
+                        'initial_balance': 5000000,
+                        'is_operational': true,
+                      },
+                    ],
+                    'stocks': [
+                      {
+                        'ticker': 'BBCA',
+                        'name': 'Bank Central Asia',
+                        'lots': 2,
+                        'price_per_share': 9500,
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final service = GeminiParserService(
+        httpClient: client,
+        apiKeyLoader: () async => 'gsk_mock_test_key',
+      );
+
+      final online = await service.parseText(
+        'Tambah dompet BCA saldo 5jt dan beli saham BBCA 2 lot 9500',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+
+      expect(online.source, equals(ParseSource.groqOnline));
+      expect(online.wallets, hasLength(1));
+      expect(online.wallets.first.name, equals('BCA'));
+      expect(online.wallets.first.initialBalance, equals(5000000));
+      expect(online.stocks, hasLength(1));
+      expect(online.stocks.first.ticker, equals('BBCA'));
+      expect(online.stocks.first.lots, equals(2));
+
+      final offlineService = GeminiParserService(
+        apiKeyLoader: () async => null,
+      );
+      final offline = await offlineService.parseText(
+        'Tambah dompet Mandiri 2.5jt dan beli saham BBRI 5 lot harga 4800',
+        accountNames: accounts,
+        categoryNames: categories,
+        now: now,
+      );
+      expect(offline.source, equals(ParseSource.offlineFallback));
+      expect(offline.wallets, hasLength(1));
+      expect(offline.wallets.first.name, equals('Mandiri'));
+      expect(offline.wallets.first.initialBalance, equals(2500000));
+      expect(offline.stocks, hasLength(1));
+      expect(offline.stocks.first.ticker, equals('BBRI'));
+      expect(offline.stocks.first.lots, equals(5));
+      expect(offline.stocks.first.pricePerShare, equals(4800));
+    });
   });
 }
