@@ -22,6 +22,10 @@ const String kPrefDarkMode = 'finsnap_dark_mode';
 const String kSecureGeminiApiKey = 'finsnap_gemini_api_key';
 const String kSecureGeminiProxyUrl = 'finsnap_gemini_proxy_url';
 
+/// Compile-time injected AI credentials via `--dart-define-from-file=.env.local.json`.
+const String kBundledAiApiKey = String.fromEnvironment('FINSNAP_AI_KEY');
+const String kBundledAiProxyUrl = String.fromEnvironment('FINSNAP_AI_PROXY_URL');
+
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
@@ -77,8 +81,14 @@ final pinLockServiceProvider = Provider<PinLockService>((ref) {
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
   final storage = ref.watch(secureStorageProvider);
   final service = GeminiParserService(
-    apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
-    proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
+    apiKeyLoader: () async {
+      if (kBundledAiApiKey.trim().isNotEmpty) return kBundledAiApiKey.trim();
+      return storage.read(key: kSecureGeminiApiKey);
+    },
+    proxyUrlLoader: () async {
+      if (kBundledAiProxyUrl.trim().isNotEmpty) return kBundledAiProxyUrl.trim();
+      return storage.read(key: kSecureGeminiProxyUrl);
+    },
   );
   ref.onDispose(service.dispose);
   return service;
@@ -87,8 +97,14 @@ final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
 final geminiInsightsServiceProvider = Provider<GeminiInsightsService>((ref) {
   final storage = ref.watch(secureStorageProvider);
   final service = GeminiInsightsService(
-    apiKeyLoader: () => storage.read(key: kSecureGeminiApiKey),
-    proxyUrlLoader: () => storage.read(key: kSecureGeminiProxyUrl),
+    apiKeyLoader: () async {
+      if (kBundledAiApiKey.trim().isNotEmpty) return kBundledAiApiKey.trim();
+      return storage.read(key: kSecureGeminiApiKey);
+    },
+    proxyUrlLoader: () async {
+      if (kBundledAiProxyUrl.trim().isNotEmpty) return kBundledAiProxyUrl.trim();
+      return storage.read(key: kSecureGeminiProxyUrl);
+    },
   );
   ref.onDispose(service.dispose);
   return service;
