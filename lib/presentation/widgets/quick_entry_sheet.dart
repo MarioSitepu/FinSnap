@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
@@ -6,6 +8,7 @@ import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/domain/ai/parsed_transaction.dart';
 import 'package:finance_app/domain/calculator/mini_calculator.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -785,6 +788,19 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           'Privasi terjaga: OCR berjalan 100% di perangkat (ML Kit). Foto struk tidak pernah diunggah.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (_receiptPath != null && !kIsWeb) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.file(
+              File(_receiptPath!),
+              height: 120,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
         if (_isParsing) ...[
           const SizedBox(height: 16),
           const Center(child: CircularProgressIndicator()),

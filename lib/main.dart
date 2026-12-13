@@ -41,6 +41,7 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
   final IntentRouter _intentRouter = IntentRouter();
   StreamSubscription<FinSnapIntentAction>? _intentSub;
   FinSnapIntentAction? _pendingIntent;
+  String? _lastHandledImagePath;
   bool _initialized = false;
   bool _isQuickEntryOpen = false;
 
@@ -63,6 +64,16 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
       RecurringSchedulerService(db, ref.read(ledgerRepositoryProvider))
           .runCatchUp(now)
           .then((_) => AndroidWidgetService.syncFromDatabase(db));
+      _checkPendingNativeIntent();
+    }
+  }
+
+  Future<void> _checkPendingNativeIntent() async {
+    final pending = await _intentRouter.consumeInitialIntent();
+    if (pending != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _handleIntentAction(pending);
+      });
     }
   }
 
@@ -94,9 +105,16 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
       _pendingIntent = action;
       return;
     }
+    if (action.sharedImagePath != null &&
+        action.sharedImagePath == _lastHandledImagePath) {
+      return;
+    }
     final ctx = _navigatorKey.currentState?.overlay?.context;
     if (ctx == null || !ctx.mounted || _isQuickEntryOpen) return;
     _isQuickEntryOpen = true;
+    if (action.sharedImagePath != null) {
+      _lastHandledImagePath = action.sharedImagePath;
+    }
     try {
       await showQuickEntrySheet(
         ctx,

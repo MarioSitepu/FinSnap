@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -29,17 +30,18 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialPayload = extractIntentPayload(intent)
+        Log.i("FinSnapShare", "onCreate action=${intent?.action} payload=$initialPayload")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val payload = extractIntentPayload(intent) ?: return
+        initialPayload = payload
+        Log.i("FinSnapShare", "onNewIntent action=${intent.action} payload=$payload sink=${eventSink != null}")
         runOnUiThread {
             if (eventSink != null) {
                 eventSink?.success(payload)
-            } else {
-                initialPayload = payload
             }
         }
     }
