@@ -190,21 +190,22 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             const SizedBox(height: 12),
             if (widget.existingTransaction == null)
               SegmentedButton<QuickEntryMode>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(
                     value: QuickEntryMode.manual,
-                    icon: Icon(Icons.calculate_outlined, size: 18),
-                    label: Text('Manual'),
+                    icon: Icon(Icons.calculate_outlined, size: 17),
+                    label: Text('Manual', maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                   ButtonSegment(
                     value: QuickEntryMode.ai,
-                    icon: Icon(Icons.auto_awesome_outlined, size: 18),
-                    label: Text('AI Teks'),
+                    icon: Icon(Icons.auto_awesome_outlined, size: 17),
+                    label: Text('AI Teks', maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                   ButtonSegment(
                     value: QuickEntryMode.ocr,
-                    icon: Icon(Icons.document_scanner_outlined, size: 18),
-                    label: Text('Struk'),
+                    icon: Icon(Icons.document_scanner_outlined, size: 17),
+                    label: Text('Struk', maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ],
                 selected: {_mode},
@@ -266,10 +267,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<TransactionType>(
+          showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: TransactionType.expense, label: Text('Keluar')),
-            ButtonSegment(value: TransactionType.income, label: Text('Masuk')),
-            ButtonSegment(value: TransactionType.transfer, label: Text('Transfer')),
+            ButtonSegment(
+              value: TransactionType.expense,
+              label: Text('Keluar', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            ButtonSegment(
+              value: TransactionType.income,
+              label: Text('Masuk', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            ButtonSegment(
+              value: TransactionType.transfer,
+              label: Text('Transfer', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
           selected: {_type},
           onSelectionChanged: (sel) {
@@ -320,6 +331,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           children: [
             Expanded(
               child: DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue:
                     accounts.any((a) => a.id == _accountId) ? _accountId : null,
                 decoration: InputDecoration(
@@ -329,7 +341,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     .map(
                       (a) => DropdownMenuItem(
                         value: a.id,
-                        child: Text(a.isArchived ? '${a.name} (Arsip)' : a.name),
+                        child: Text(
+                          a.isArchived ? '${a.name} (Arsip)' : a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),
@@ -356,6 +372,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                         : null;
                     return DropdownButtonFormField<int>(
                       key: ValueKey<String>('dest_${_accountId}_$safeDest'),
+                      isExpanded: true,
                       initialValue: safeDest,
                       decoration: const InputDecoration(labelText: 'Dompet Tujuan'),
                       items: destOptions
@@ -364,6 +381,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                               value: a.id,
                               child: Text(
                                 a.isArchived ? '${a.name} (Arsip)' : a.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
@@ -377,6 +396,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: categories.any((c) => c.id == _categoryId)
                       ? _categoryId
                       : null,
@@ -385,7 +405,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                       .map(
                         (c) => DropdownMenuItem(
                           value: c.id,
-                          child: Text(c.isArchived ? '${c.name} (Arsip)' : c.name),
+                          child: Text(
+                            c.isArchived ? '${c.name} (Arsip)' : c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
