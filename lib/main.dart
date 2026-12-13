@@ -40,6 +40,7 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final IntentRouter _intentRouter = IntentRouter();
   StreamSubscription<FinSnapIntentAction>? _intentSub;
+  FinSnapIntentAction? _pendingIntent;
   bool _initialized = false;
   bool _isQuickEntryOpen = false;
 
@@ -78,17 +79,23 @@ class _FinSnapAppState extends ConsumerState<FinSnapApp>
 
     if (mounted) {
       setState(() => _initialized = true);
-      if (initialIntent != null) {
+      final toOpen = initialIntent ?? _pendingIntent;
+      _pendingIntent = null;
+      if (toOpen != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _handleIntentAction(initialIntent);
+          _handleIntentAction(toOpen);
         });
       }
     }
   }
 
   Future<void> _handleIntentAction(FinSnapIntentAction action) async {
-    final ctx = _navigatorKey.currentContext;
-    if (ctx == null || _isQuickEntryOpen) return;
+    if (!_initialized) {
+      _pendingIntent = action;
+      return;
+    }
+    final ctx = _navigatorKey.currentState?.overlay?.context;
+    if (ctx == null || !ctx.mounted || _isQuickEntryOpen) return;
     _isQuickEntryOpen = true;
     try {
       await showQuickEntrySheet(

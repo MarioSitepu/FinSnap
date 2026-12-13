@@ -35,10 +35,12 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val payload = extractIntentPayload(intent) ?: return
-        if (eventSink != null) {
-            eventSink?.success(payload)
-        } else {
-            initialPayload = payload
+        runOnUiThread {
+            if (eventSink != null) {
+                eventSink?.success(payload)
+            } else {
+                initialPayload = payload
+            }
         }
     }
 
@@ -106,13 +108,13 @@ class MainActivity : FlutterActivity() {
             )
         }
 
-        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
-            val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(Intent.EXTRA_STREAM)
-            }
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val isImageType = intent.type == null ||
+                intent.type?.startsWith("image/") == true ||
+                intent.type == "*/*"
+            if (!isImageType) return null
+
+            val streamUri = extractSharedImageUri(intent)
             if (streamUri != null) {
                 val cachedPath = copyUriToCache(streamUri) ?: return null
                 return mapOf(
@@ -122,6 +124,36 @@ class MainActivity : FlutterActivity() {
             }
         }
         return null
+    }
+
+    private fun extractSharedImageUri(intent: Intent): Uri? {
+        if (intent.action == Intent.ACTION_SEND) {
+            val extraUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (extraUri != null) return extraUri
+        } else if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val extraList: ArrayList<Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            val first = extraList?.firstOrNull()
+            if (first != null) return first
+        }
+
+        // Android 14–16 galleries & messaging apps frequently pass shared URIs via ClipData.
+        val clip = intent.clipData
+        if (clip != null && clip.itemCount > 0) {
+            val clipUri = clip.getItemAt(0)?.uri
+            if (clipUri != null) return clipUri
+        }
+
+        return intent.data
     }
 
     private fun copyUriToCache(uri: Uri): String? {
