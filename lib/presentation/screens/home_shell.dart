@@ -25,6 +25,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _selectedIndex = 0;
+  WalletSectionFilter _walletFilter = WalletSectionFilter.all;
 
   static const _navItems = <(String label, IconData icon, IconData activeIcon)>[
     ('Beranda', Icons.grid_view_outlined, Icons.grid_view_rounded),
@@ -38,8 +39,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final pages = <Widget>[
       DashboardScreen(
         onOpenBudgetSettings: () => setState(() => _selectedIndex = 3),
+        onOpenStocks: () => setState(() {
+          _walletFilter = WalletSectionFilter.stocks;
+          _selectedIndex = 1;
+        }),
       ),
-      const WalletsScreen(),
+      WalletsScreen(
+        selectedFilter: _walletFilter,
+        onFilterChanged: (f) => setState(() => _walletFilter = f),
+      ),
       widget.analyticsTab ?? const AnalyticsScreen(),
       widget.settingsTab ?? const SettingsScreen(),
     ];

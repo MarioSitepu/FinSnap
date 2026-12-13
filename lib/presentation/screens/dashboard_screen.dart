@@ -2,6 +2,7 @@ import 'package:finance_app/core/formatters/currency_formatter.dart';
 import 'package:finance_app/core/theme/app_theme.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
+import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
 import 'package:finance_app/domain/budget/budget_calculator.dart';
 import 'package:finance_app/domain/budget/burn_rate_analyzer.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
@@ -16,9 +17,11 @@ class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({
     super.key,
     required this.onOpenBudgetSettings,
+    this.onOpenStocks,
   });
 
   final VoidCallback onOpenBudgetSettings;
+  final VoidCallback? onOpenStocks;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +30,7 @@ class DashboardScreen extends ConsumerWidget {
     final operationalBalance = ref.watch(operationalBalanceProvider);
     final hideBalance = ref.watch(hideBalanceProvider);
     final cashflow = ref.watch(cycleCashflowProvider);
+    final portfolio = ref.watch(stockPortfolioSummaryProvider);
     final cycle = ref.watch(currentCycleProvider);
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
     final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
@@ -135,6 +139,8 @@ class DashboardScreen extends ConsumerWidget {
                             ],
                             const SizedBox(height: 16),
                             _buildCashflowSummaryCard(context, cashflow, hideBalance),
+                            const SizedBox(height: 12),
+                            _buildStockTeaserCard(context, portfolio, hideBalance),
                             if (variableCategories.isNotEmpty) ...[
                               const SizedBox(height: 24),
                               _buildBudgetSection(
@@ -178,6 +184,8 @@ class DashboardScreen extends ConsumerWidget {
                       ],
                       const SizedBox(height: 16),
                       _buildCashflowSummaryCard(context, cashflow, hideBalance),
+                      const SizedBox(height: 12),
+                      _buildStockTeaserCard(context, portfolio, hideBalance),
                       if (variableCategories.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         _buildBudgetSection(
@@ -666,6 +674,88 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStockTeaserCard(
+    BuildContext context,
+    PortfolioSummary portfolio,
+    bool hideBalance,
+  ) {
+    final theme = Theme.of(context);
+    final hasStocks = portfolio.valuations.isNotEmpty;
+    final pnlPos = portfolio.totalUnrealizedPnl >= 0;
+    final pnlColor = pnlPos ? AppTheme.statusGreen : AppTheme.statusRed;
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onOpenStocks,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.candlestick_chart_outlined,
+                  size: 20,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Portofolio Saham (IDX)',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasStocks
+                          ? '${portfolio.valuations.length} emiten · '
+                              '${pnlPos ? '+' : ''}${portfolio.totalUnrealizedPnlPercent.toStringAsFixed(1)}%'
+                          : 'Belum ada saham · Ketuk untuk tambah',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: hasStocks
+                            ? pnlColor
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: hasStocks ? FontWeight.w500 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasStocks)
+                Text(
+                  CurrencyFormatter.formatIdr(
+                    portfolio.totalMarketValue,
+                    hidden: hideBalance,
+                  ),
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );

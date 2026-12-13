@@ -8,8 +8,17 @@ import 'package:finance_app/presentation/widgets/finsnap_illustrations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+enum WalletSectionFilter { all, wallets, stocks, receivables }
+
 class WalletsScreen extends ConsumerStatefulWidget {
-  const WalletsScreen({super.key});
+  const WalletsScreen({
+    super.key,
+    this.selectedFilter = WalletSectionFilter.all,
+    this.onFilterChanged,
+  });
+
+  final WalletSectionFilter selectedFilter;
+  final ValueChanged<WalletSectionFilter>? onFilterChanged;
 
   @override
   ConsumerState<WalletsScreen> createState() => _WalletsScreenState();
@@ -17,6 +26,26 @@ class WalletsScreen extends ConsumerStatefulWidget {
 
 class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   bool _refreshingPrices = false;
+  late WalletSectionFilter _localFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    _localFilter = widget.selectedFilter;
+  }
+
+  @override
+  void didUpdateWidget(covariant WalletsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedFilter != widget.selectedFilter) {
+      _localFilter = widget.selectedFilter;
+    }
+  }
+
+  void _setFilter(WalletSectionFilter filter) {
+    setState(() => _localFilter = filter);
+    widget.onFilterChanged?.call(filter);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +74,11 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         ),
         actions: [
           TextButton.icon(
+            onPressed: () => _showBuyStockDialog(context),
+            icon: const Icon(Icons.candlestick_chart_outlined, size: 17),
+            label: const Text('Saham'),
+          ),
+          TextButton.icon(
             onPressed: () => _showAddWalletDialog(context, ref),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Dompet'),
@@ -68,66 +102,97 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
             stockCount: portfolio.valuations.length,
             hideBalance: hideBalance,
           ),
-          const SizedBox(height: 22),
-          _sectionHeader(
-            context,
-            'Saldo Operasional',
-            CurrencyFormatter.formatIdr(operationalTotal, hidden: hideBalance),
+          const SizedBox(height: 14),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final item in const <(WalletSectionFilter, String)>[
+                  (WalletSectionFilter.all, 'Semua'),
+                  (WalletSectionFilter.stocks, 'Saham IDX'),
+                  (WalletSectionFilter.wallets, 'Dompet'),
+                  (WalletSectionFilter.receivables, 'Piutang'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(item.$2),
+                      selected: _localFilter == item.$1,
+                      onSelected: (_) => _setFilter(item.$1),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          for (final acc in operationalAccounts)
-            _buildAccountCard(context, ref, acc, hideBalance),
-          const SizedBox(height: 18),
-          _sectionHeader(
-            context,
-            'Tabungan / Non-Operasional',
-            CurrencyFormatter.formatIdr(savingsTotal, hidden: hideBalance),
-          ),
-          const SizedBox(height: 8),
-          if (savingsAccounts.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text('Belum ada dompet tabungan terpisah.'),
-              ),
-            )
-          else
-            for (final acc in savingsAccounts)
+          if (_localFilter == WalletSectionFilter.all ||
+              _localFilter == WalletSectionFilter.stocks) ...[
+            const SizedBox(height: 18),
+            _buildStockPortfolioSection(context, portfolio, hideBalance),
+          ],
+          if (_localFilter == WalletSectionFilter.all ||
+              _localFilter == WalletSectionFilter.wallets) ...[
+            const SizedBox(height: 22),
+            _sectionHeader(
+              context,
+              'Saldo Operasional',
+              CurrencyFormatter.formatIdr(operationalTotal, hidden: hideBalance),
+            ),
+            const SizedBox(height: 8),
+            for (final acc in operationalAccounts)
               _buildAccountCard(context, ref, acc, hideBalance),
-          const SizedBox(height: 22),
-          _buildStockPortfolioSection(context, portfolio, hideBalance),
-          const SizedBox(height: 22),
-          _sectionHeader(
-            context,
-            'Piutang / Talangan Aktif',
-            '${receivables.length} item',
-          ),
-          const SizedBox(height: 8),
-          if (receivables.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Column(
-                  children: [
-                    const SplitBillSettledIllustration(size: 84),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Tidak ada talangan aktif',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Semua catatan piutang dan split bill sudah lunas',
-                      style: Theme.of(context).textTheme.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            const SizedBox(height: 18),
+            _sectionHeader(
+              context,
+              'Tabungan / Non-Operasional',
+              CurrencyFormatter.formatIdr(savingsTotal, hidden: hideBalance),
+            ),
+            const SizedBox(height: 8),
+            if (savingsAccounts.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text('Belum ada dompet tabungan terpisah.'),
                 ),
-              ),
-            )
-          else
-            for (final rec in receivables)
-              _buildReceivableCard(context, ref, rec, accounts, hideBalance),
+              )
+            else
+              for (final acc in savingsAccounts)
+                _buildAccountCard(context, ref, acc, hideBalance),
+          ],
+          if (_localFilter == WalletSectionFilter.all ||
+              _localFilter == WalletSectionFilter.receivables) ...[
+            const SizedBox(height: 22),
+            _sectionHeader(
+              context,
+              'Piutang / Talangan Aktif',
+              '${receivables.length} item',
+            ),
+            const SizedBox(height: 8),
+            if (receivables.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  child: Column(
+                    children: [
+                      const SplitBillSettledIllustration(size: 84),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Tidak ada talangan aktif',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Semua catatan piutang dan split bill sudah lunas',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              for (final rec in receivables)
+                _buildReceivableCard(context, ref, rec, accounts, hideBalance),
+          ],
             ],
           ),
         ),
