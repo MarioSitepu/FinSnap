@@ -2,9 +2,11 @@ import 'package:finance_app/data/ai/gemini_insights_service.dart';
 import 'package:finance_app/data/ai/gemini_parser_service.dart';
 import 'package:finance_app/data/ai/ocr_receipt_service.dart';
 import 'package:finance_app/data/ai/speech_input_service.dart';
+import 'package:finance_app/data/auth/cloud_auth_service.dart';
 import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/repositories/ledger_repository.dart';
 import 'package:finance_app/data/repositories/stock_portfolio_repository.dart';
+import 'package:finance_app/data/security/biometric_lock_service.dart';
 import 'package:finance_app/data/security/pin_lock_service.dart';
 import 'package:finance_app/data/services/receipt_queue_service.dart';
 import 'package:finance_app/data/services/recurring_scheduler_service.dart';
@@ -23,9 +25,12 @@ const String kPrefDarkMode = 'finsnap_dark_mode';
 const String kSecureGeminiApiKey = 'finsnap_gemini_api_key';
 const String kSecureGeminiProxyUrl = 'finsnap_gemini_proxy_url';
 
-/// Compile-time injected AI credentials via `--dart-define-from-file=.env.local.json`.
+/// Compile-time injected AI & Supabase credentials via `--dart-define-from-file=.env.local.json`.
 const String kBundledAiApiKey = String.fromEnvironment('FINSNAP_AI_KEY');
 const String kBundledAiProxyUrl = String.fromEnvironment('FINSNAP_AI_PROXY_URL');
+const String kBundledSupabaseUrl = String.fromEnvironment('FINSNAP_SUPABASE_URL');
+const String kBundledSupabasePublishableKey =
+    String.fromEnvironment('FINSNAP_SUPABASE_PUBLISHABLE_KEY');
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -78,6 +83,69 @@ final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
 final pinLockServiceProvider = Provider<PinLockService>((ref) {
   return PinLockService.fromSecureStorage(ref.watch(secureStorageProvider));
 });
+
+final biometricLockServiceProvider = Provider<BiometricLockService>((ref) {
+  return BiometricLockService();
+});
+
+final cloudAuthServiceProvider = Provider<CloudAuthService>((ref) {
+  final service = CloudAuthService.fromSecureStorage(
+    supabaseUrl: kBundledSupabaseUrl,
+    publishableKey: kBundledSupabasePublishableKey,
+    storage: ref.watch(secureStorageProvider),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+class AuthSessionNotifier extends StateNotifier<AuthSession?> {
+  AuthSessionNotifier(this._service) : super(null) {
+    _restore();
+  }
+
+  final CloudAuthService _service;
+
+  Future<void> _restore() async {
+    state = await _service.loadSavedSession();
+  }
+
+  Future<AuthResult> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _service.signIn(email: email, password: password);
+    if (res.session != null) {
+      state = res.session;
+    }
+    return res;
+  }
+
+  Future<AuthResult> signUp({
+    required String email,
+    required String password,
+    String? fullName,
+  }) async {
+    final res = await _service.signUp(
+      email: email,
+      password: password,
+      fullName: fullName,
+    );
+    if (res.session != null) {
+      state = res.session;
+    }
+    return res;
+  }
+
+  Future<void> signOut() async {
+    await _service.signOut();
+    state = null;
+  }
+}
+
+final authSessionProvider =
+    StateNotifierProvider<AuthSessionNotifier, AuthSession?>(
+  (ref) => AuthSessionNotifier(ref.watch(cloudAuthServiceProvider)),
+);
 
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
   final storage = ref.watch(secureStorageProvider);

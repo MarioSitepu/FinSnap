@@ -3,7 +3,7 @@ import 'package:finance_app/presentation/providers/app_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Optional local 6-digit PIN gate wrapping the main application (`F-306`).
+/// Local 6-digit PIN and/or Fingerprint (Biometric) lock gate wrapping the main app (`F-306`).
 class AppLockGate extends ConsumerStatefulWidget {
   const AppLockGate({super.key, required this.child});
 
@@ -16,6 +16,9 @@ class AppLockGate extends ConsumerStatefulWidget {
 class _AppLockGateState extends ConsumerState<AppLockGate> {
   bool _checked = false;
   bool _locked = false;
+  bool _pinEnabled = false;
+  bool _biometricEnabled = false;
+  bool _authenticatingBiometric = false;
   String _enteredPin = '';
   String? _error;
 
@@ -26,12 +29,51 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
   }
 
   Future<void> _checkLock() async {
-    final enabled = await ref.read(pinLockServiceProvider).isPinEnabled();
-    if (mounted) {
-      setState(() {
-        _checked = true;
-        _locked = enabled;
+    final pinOn = await ref.read(pinLockServiceProvider).isPinEnabled();
+    final bioOn = await ref.read(biometricLockServiceProvider).isBiometricEnabled();
+    final bioSupported =
+        bioOn ? await ref.read(biometricLockServiceProvider).isDeviceSupported() : false;
+    final effectiveBio = bioOn && bioSupported;
+
+    if (!mounted) return;
+    setState(() {
+      _checked = true;
+      _pinEnabled = pinOn;
+      _biometricEnabled = effectiveBio;
+      _locked = pinOn || effectiveBio;
+    });
+
+    if (effectiveBio) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _triggerBiometric();
       });
+    }
+  }
+
+  Future<void> _triggerBiometric() async {
+    if (_authenticatingBiometric || !_biometricEnabled) return;
+    setState(() {
+      _authenticatingBiometric = true;
+      _error = null;
+    });
+    try {
+      final ok = await ref.read(biometricLockServiceProvider).authenticate();
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          _locked = false;
+          _enteredPin = '';
+          _error = null;
+        });
+      } else {
+        setState(() {
+          _error = _pinEnabled
+              ? 'Sidik jari dibatalkan. Gunakan sidik jari atau PIN 6 digit.'
+              : 'Sidik jari tidak dikenali. Ketuk tombol di bawah untuk coba lagi.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _authenticatingBiometric = false);
     }
   }
 
@@ -69,55 +111,86 @@ class _AppLockGateState extends ConsumerState<AppLockGate> {
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.lock_outline,
-                size: 48,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'FinSnap Terkunci',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              const Text('Masukkan 6 digit PIN untuk melanjutkan'),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  6,
-                  (i) => Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < _enteredPin.length
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.transparent,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 2,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _biometricEnabled && !_pinEnabled
+                      ? Icons.fingerprint_rounded
+                      : Icons.lock_outline,
+                  size: 52,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'FinSnap Terkunci',
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _pinEnabled && _biometricEnabled
+                      ? 'Gunakan sidik jari atau masukkan 6 digit PIN'
+                      : (_pinEnabled
+                          ? 'Masukkan 6 digit PIN untuk melanjutkan'
+                          : 'Pindai sidik jari untuk membuka FinSnap'),
+                  textAlign: TextAlign.center,
+                ),
+                if (_biometricEnabled) ...[
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _authenticatingBiometric ? null : _triggerBiometric,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 20),
+                    label: Text(
+                      _authenticatingBiometric
+                          ? 'Memindai...'
+                          : 'Masuk dengan Sidik Jari',
+                    ),
+                  ),
+                ],
+                if (_pinEnabled) ...[
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      6,
+                      (i) => Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 6),
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i < _enteredPin.length
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!, style: const TextStyle(color: AppTheme.statusRed)),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.statusRed, fontSize: 13),
+                  ),
+                ],
+                if (_pinEnabled) ...[
+                  const SizedBox(height: 24),
+                  _buildPinPad(),
+                ],
               ],
-              const SizedBox(height: 28),
-              _buildPinPad(),
-            ],
+            ),
           ),
         ),
       ),

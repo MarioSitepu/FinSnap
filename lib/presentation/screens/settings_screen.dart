@@ -3,6 +3,7 @@ import 'package:finance_app/data/database/app_database.dart';
 import 'package:finance_app/data/database/tables.dart';
 import 'package:finance_app/data/services/export_backup_service.dart';
 import 'package:finance_app/presentation/providers/app_providers.dart';
+import 'package:finance_app/presentation/screens/auth_screen.dart';
 import 'package:finance_app/presentation/screens/recurring_rules_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,10 +16,31 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _biometricSupported = false;
+  bool _biometricEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBiometricState();
+  }
+
+  Future<void> _loadBiometricState() async {
+    final bio = ref.read(biometricLockServiceProvider);
+    final supported = await bio.isDeviceSupported();
+    final enabled = await bio.isBiometricEnabled();
+    if (!mounted) return;
+    setState(() {
+      _biometricSupported = supported;
+      _biometricEnabled = enabled;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final payday = ref.watch(paydayStartDayProvider);
+    final session = ref.watch(authSessionProvider);
     final categories = ref.watch(activeCategoriesProvider).valueOrNull ?? const [];
     final expenseCategories =
         categories.where((c) => c.flowType == FlowType.expense).toList();
@@ -41,6 +63,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(isWide ? 32 : 20, 8, isWide ? 32 : 20, 40),
             children: [
+              Text(
+                'Akun Cloud',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                child: session != null
+                    ? ListTile(
+                        leading: _iconBadge(context, Icons.cloud_done_outlined),
+                        title: Text(
+                          session.user.fullName?.isNotEmpty == true
+                              ? session.user.fullName!
+                              : session.user.email,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text('${session.user.email} · Masuk di Cloud'),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            await ref.read(authSessionProvider.notifier).signOut();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Berhasil keluar dari akun.')),
+                            );
+                          },
+                          child: const Text('Keluar'),
+                        ),
+                      )
+                    : ListTile(
+                        leading: _iconBadge(context, Icons.person_outline_rounded),
+                        title: const Text('Masuk / Daftar Akun Cloud'),
+                        subtitle: const Text(
+                          'Hubungkan akun email Anda. Aplikasi tetap berjalan lancar saat offline.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AuthScreen(),
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 20),
               Text(
                 'Siklus & Rutinitas',
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -142,6 +206,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: _showPinSetupDialog,
                     ),
                     const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: _iconBadge(context, Icons.fingerprint_rounded),
+                      title: const Text('Masuk dengan Sidik Jari'),
+                      subtitle: Text(
+                        _biometricSupported
+                            ? 'Buka FinSnap lebih cepat dengan sensor sidik jari HP Anda.'
+                            : 'Sensor sidik jari belum tersedia atau belum diatur di HP ini.',
+                      ),
+                      value: _biometricEnabled,
+                      onChanged: _biometricSupported ? _toggleBiometric : null,
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: _iconBadge(context, Icons.table_view_outlined),
                       title: const Text('Simpan ke Excel / CSV'),
@@ -173,6 +249,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleBiometric(bool nextValue) async {
+    final bio = ref.read(biometricLockServiceProvider);
+    if (nextValue) {
+      final verified = await bio.authenticate(
+        reason: 'Verifikasi sidik jari untuk mengaktifkan kunci biometrik FinSnap',
+      );
+      if (!verified) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Verifikasi sidik jari dibatalkan atau tidak cocok.'),
+          ),
+        );
+        return;
+      }
+    }
+    await bio.setBiometricEnabled(nextValue);
+    if (!mounted) return;
+    setState(() => _biometricEnabled = nextValue);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          nextValue
+              ? 'Masuk dengan sidik jari diaktifkan.'
+              : 'Masuk dengan sidik jari dimatikan.',
         ),
       ),
     );
