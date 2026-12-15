@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    super.key,
+    this.isLaunchGate = false,
+  });
+
+  final bool isLaunchGate;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -35,9 +40,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final authService = ref.watch(cloudAuthServiceProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isRegister ? 'Daftar Akun Cloud' : 'Masuk Akun Cloud'),
-      ),
+      appBar: widget.isLaunchGate
+          ? null
+          : AppBar(
+              title: Text(_isRegister ? 'Daftar Akun Cloud' : 'Masuk Akun Cloud'),
+            ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -185,6 +192,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           : Text(_isRegister ? 'Buat Akun' : 'Masuk'),
                     ),
                   ),
+                  if (widget.isLaunchGate) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => ref
+                                .read(authSkippedProvider.notifier)
+                                .skipToOffline(),
+                        child: const Text('Lanjut Tanpa Akun (Mode Offline)'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -228,7 +249,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
       if (!mounted) return;
       if (res.session != null) {
-        Navigator.of(context).pop(true);
+        if (!widget.isLaunchGate) {
+          Navigator.of(context).pop(true);
+        }
         return;
       }
       setState(() {

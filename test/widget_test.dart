@@ -35,6 +35,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Lanjut Tanpa Akun (Mode Offline)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Lanjut Tanpa Akun (Mode Offline)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjut Tanpa Akun (Mode Offline)'));
+    await tester.pumpAndSettle();
+
     expect(find.text('FinSnap'), findsOneWidget);
     expect(find.text('Jatah Aman Hari Ini'), findsOneWidget);
 
@@ -46,7 +52,7 @@ void main() {
   testWidgets('AppLockGate blocks access until correct 6-digit PIN is entered', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'finsnap_auth_skipped': true});
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final pinService = _memoryPinService();
     await pinService.setPin('123456');

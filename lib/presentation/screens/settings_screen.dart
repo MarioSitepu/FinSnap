@@ -82,6 +82,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         trailing: TextButton(
                           onPressed: () async {
                             await ref.read(authSessionProvider.notifier).signOut();
+                            await ref.read(authSkippedProvider.notifier).reset();
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Berhasil keluar dari akun.')),

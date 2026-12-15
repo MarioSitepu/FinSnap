@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String kPrefPaydayStartDay = 'finsnap_payday_start_day';
 const String kPrefHideBalance = 'finsnap_hide_balance';
 const String kPrefDarkMode = 'finsnap_dark_mode';
+const String kPrefAuthSkipped = 'finsnap_auth_skipped';
 const String kSecureGeminiApiKey = 'finsnap_gemini_api_key';
 const String kSecureGeminiProxyUrl = 'finsnap_gemini_proxy_url';
 
@@ -145,6 +146,33 @@ class AuthSessionNotifier extends StateNotifier<AuthSession?> {
 final authSessionProvider =
     StateNotifierProvider<AuthSessionNotifier, AuthSession?>(
   (ref) => AuthSessionNotifier(ref.watch(cloudAuthServiceProvider)),
+);
+
+class AuthSkippedNotifier extends StateNotifier<bool?> {
+  AuthSkippedNotifier() : super(null) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    state = prefs.getBool(kPrefAuthSkipped) ?? false;
+  }
+
+  Future<void> skipToOffline() async {
+    state = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPrefAuthSkipped, true);
+  }
+
+  Future<void> reset() async {
+    state = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPrefAuthSkipped, false);
+  }
+}
+
+final authSkippedProvider = StateNotifierProvider<AuthSkippedNotifier, bool?>(
+  (ref) => AuthSkippedNotifier(),
 );
 
 final geminiParserServiceProvider = Provider<GeminiParserService>((ref) {
